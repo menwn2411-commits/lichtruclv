@@ -596,7 +596,8 @@
         return {
           id: s.id, name: s.full || s.name, short: s.name, role: roleMap[s.role] || s.role || 'Nhân viên', group,
           postShiftRule: s.role === 'HV' ? 'morning_only' : 'full_day',
-          skills: s.pos || [], active: !s.off, spec: s.spec || ''
+          skills: s.pos || [], active: !s.off, spec: s.spec || '',
+          away: ['hoc', 'nghi', 'dai'].includes(s.stat) ? { type: s.stat, from: s.sf || '', to: s.sto || '', label: s.stat === 'hoc' ? 'Đi học' : s.stat === 'nghi' ? 'Nghỉ' : 'Nghỉ dài' } : null
         };
       });
       const W5 = ['T2', 'T3', 'T4', 'T5', 'T6'];
@@ -648,6 +649,7 @@
         schema: 'lichxn2', version: 1, hospital: 'Bệnh viện Nhi Hà Nội', department: 'Khoa Xét nghiệm',
         groups, staff, positions, duty, locked, assign, leave, hopText: S.hopText || {},
         geneticsRoster: { staffPool: pool, schedule: sched }, holidays, referrals,
+        transferSchedule: Object.assign({}, S.transferSchedule || {}), hvRotations: Array.isArray(S.hvRotations) ? S.hvRotations : [],
         auditLog: [], legacy: S
       };
     }
@@ -1021,8 +1023,9 @@ function jsonOut(obj) {
       { id: 'tab3', label: '3. Ra trực & Theo dõi HV' },
       { id: 'tab4', label: '4. Tua Di truyền – SHPT' },
       { id: 'tab5', label: '5. Vị trí & Cảnh báo Ca gãy' },
-      { id: 'tab6', label: '6. Lịch chuyển gửi ngoại viện' },
+      { id: 'tab6', label: '6. Lịch chuyển gửi' },
       { id: 'tab7', label: '7. Tổng hợp công & Lịch sử sửa' },
+      { id: 'tab8', label: '8. Gửi mẫu ngoại viện' },
     ];
 
     function renderNavTabs() {
@@ -2537,6 +2540,210 @@ function jsonOut(obj) {
     }
 
     /*************************************************************************
+     * 15b. TAB 6: LỊCH CHUYỂN GỬI HÀ ĐÔNG – ĐI VIỆN HHTM (học viên × ngày)
+     *************************************************************************/
+    const cgName = s => (s && s.name ? s.name.replace(/^(TS\.BS\.|ThS\.BS\.|BS\.CKI\.|ThS\.KTV\.|BS\.|KTV\.|HV\.)\s*/, '') : '');
+    function cgMonth() { return ui.cgMonth || (ui.cgMonth = (ui.selectedDate || '2026-12-16').slice(0, 7)); }
+    function cgDays(ym) {
+      const [y, m] = ym.split('-').map(Number), n = new Date(y, m, 0).getDate();
+      return Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`);
+    }
+    function cgHolidaySet() { return new Set((db.holidays || []).map(h => h.date)); }
+    function cgStudents(ym) {
+      const days = cgDays(ym), first = days[0], last = days[days.length - 1];
+      return db.staff.filter(s => s.role === 'Học viên' && s.active !== false &&
+        !(s.away && s.away.from && s.away.from <= first && (!s.away.to || s.away.to >= last) && s.away.type === 'nghi'));
+    }
+    // Ngày không thể chọn: nghỉ phép / vắng mặt (đi học, nghỉ dài)
+    function cgBlocked(s, d) {
+      if ((db.leave[d] || []).some(l => l.staffId === s.id)) return 'Nghỉ phép';
+      if (s.away && s.away.from && d >= s.away.from && (!s.away.to || d <= s.away.to)) return s.away.label || 'Vắng mặt';
+      return '';
+    }
+    function cgEnsure() {
+      if (db.transferSchedule) return;
+      db.transferSchedule = {};
+      const ym = cgMonth(), hol = cgHolidaySet(), st = cgStudents(ym);
+      if (!st.length) return;
+      cgDays(ym).forEach((d, i) => { if (!hol.has(d) && i % 11 !== 10) db.transferSchedule[d] = st[i % st.length].id; });
+    }
+    function cgToggle(sid, d) {
+      const s = getStaff(sid);
+      if (!s) return;
+      if (db.transferSchedule[d] === sid) {
+        delete db.transferSchedule[d];
+        saveDb(`Bỏ chuyển gửi ${fmtVN(d)}: ${cgName(s)}`);
+      } else {
+        const why = cgBlocked(s, d);
+        if (why) { toast(`${cgName(s)} không thể chọn ngày ${fmtVN(d)} (${why}).`, 'warning'); return; }
+        const prev = db.transferSchedule[d];
+        db.transferSchedule[d] = sid;
+        saveDb(`Chuyển gửi ${fmtVN(d)}: ${cgName(s)}${prev ? ' (thay ' + cgName(getStaff(prev)) + ')' : ''}`);
+      }
+      render();
+    }
+    function cgFillTurns() {
+      const ym = cgMonth(), days = cgDays(ym), hol = cgHolidaySet(), st = cgStudents(ym);
+      if (!st.length) { toast('Không có học viên hoạt động trong tháng.', 'warning'); return; }
+      const count = {}, lastDay = {};
+      st.forEach(s => { count[s.id] = 0; lastDay[s.id] = ''; });
+      days.forEach(d => { const id = db.transferSchedule[d]; if (id in count) { count[id]++; if (d > lastDay[id]) lastDay[id] = d; } });
+      let filled = 0;
+      days.forEach((d, i) => {
+        if (db.transferSchedule[d] || hol.has(d)) return;
+        const prevId = db.transferSchedule[days[i - 1]], nextId = db.transferSchedule[days[i + 1]];
+        const pick = st.filter(s => !cgBlocked(s, d) && s.id !== prevId && s.id !== nextId)
+          .sort((a, b) => count[a.id] - count[b.id] || lastDay[a.id].localeCompare(lastDay[b.id]))[0];
+        if (!pick) return;
+        db.transferSchedule[d] = pick.id; count[pick.id]++; lastDay[pick.id] = d; filled++;
+      });
+      saveDb(`Điền ${filled} ngày trống lịch chuyển gửi tháng ${ym.slice(5)}/${ym.slice(0, 4)} theo lượt`);
+      render();
+      toast(filled ? `Đã điền ${filled} ngày trống theo lượt.` : 'Không còn ngày trống nào có thể điền.', filled ? 'success' : 'info');
+    }
+    function cgShift(delta) {
+      const [y, m] = cgMonth().split('-').map(Number), d = new Date(y, m - 1 + delta, 1);
+      ui.cgMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      render();
+    }
+    function cgMatrix() {
+      const ym = cgMonth(), days = cgDays(ym), st = cgStudents(ym);
+      const rows = st.map(s => ({ s, cells: days.map(d => db.transferSchedule[d] === s.id), total: days.filter(d => db.transferSchedule[d] === s.id).length }));
+      const colTotals = days.map(d => (st.some(s => db.transferSchedule[d] === s.id) ? 1 : 0));
+      return { ym, days, rows, colTotals, assigned: colTotals.reduce((a, b) => a + b, 0) };
+    }
+    function cgCSV() {
+      const { ym, days, rows, colTotals, assigned } = cgMatrix();
+      const q = v => `"${String(v).replace(/"/g, '""')}"`;
+      const lines = [[q('Học viên'), ...days.map(d => q(d.slice(8) + ' ' + getDayKey(d))), q('Tổng ngày')].join(',')];
+      rows.forEach((r, i) => lines.push([q(`${i + 1}. ${cgName(r.s)}`), ...r.cells.map(c => (c ? 'x' : '')), r.total].join(',')));
+      lines.push([q('Cộng'), ...colTotals, assigned].join(','));
+      const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `lich-chuyen-gui-${ym}.csv`; a.click();
+      toast('Đã xuất CSV lịch chuyển gửi.', 'success');
+    }
+    function cgPNG() {
+      const { ym, days, rows, colTotals, assigned } = cgMatrix(), hol = cgHolidaySet();
+      const nameW = 230, cw = 34, rh = 26, totW = 70, top = 96, headH = 38;
+      const W = nameW + days.length * cw + totW + 20, H = top + headH + (rows.length + 1) * rh + 20, sc = 2;
+      const cv = document.createElement('canvas'); cv.width = W * sc; cv.height = H * sc;
+      const c = cv.getContext('2d'); c.scale(sc, sc);
+      c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#0f172a'; c.font = 'bold 18px Inter, Arial'; c.fillText('LỊCH CHUYỂN GỬI HÀ ĐÔNG - ĐI VIỆN HHTM', 10, 30);
+      c.font = '13px Inter, Arial'; c.fillStyle = '#475569';
+      c.fillText(`Sở Y tế Hà Nội · Bệnh viện Nhi Hà Nội · Khoa Xét nghiệm — Tháng ${ym.slice(5)}/${ym.slice(0, 4)} · Đã xếp ${assigned}/${days.length} ngày`, 10, 54);
+      const x0 = 10, y0 = top;
+      const colX = i => x0 + nameW + i * cw;
+      days.forEach((d, i) => {
+        const dk = getDayKey(d), we = dk === 'T7' || dk === 'CN';
+        c.fillStyle = hol.has(d) ? '#ffedd5' : we ? '#fdf2f4' : '#ffffff';
+        c.fillRect(colX(i), y0, cw, headH + (rows.length + 1) * rh);
+      });
+      c.fillStyle = '#dbeafe'; c.fillRect(x0, y0, W - 20, headH);
+      c.fillStyle = '#0f172a'; c.font = 'bold 12px Inter, Arial'; c.fillText('Học viên', x0 + 6, y0 + 23);
+      c.textAlign = 'center';
+      days.forEach((d, i) => {
+        c.font = 'bold 12px Inter, Arial'; c.fillText(d.slice(8), colX(i) + cw / 2, y0 + 16);
+        c.font = '10px Inter, Arial'; c.fillText(getDayKey(d).replace('T', 'T.'), colX(i) + cw / 2, y0 + 31);
+      });
+      c.font = 'bold 12px Inter, Arial'; c.fillText('Tổng ngày', colX(days.length) + totW / 2, y0 + 23);
+      rows.forEach((r, ri) => {
+        const y = y0 + headH + ri * rh;
+        c.textAlign = 'left'; c.fillStyle = '#0f172a'; c.font = 'bold 12px Inter, Arial';
+        c.fillText(`${ri + 1}. ${cgName(r.s)}`, x0 + 6, y + 17);
+        r.cells.forEach((on, i) => {
+          if (!on) return;
+          c.fillStyle = '#0b6fb8'; c.beginPath(); c.roundRect ? c.roundRect(colX(i) + 6, y + 4, cw - 12, rh - 8, 4) : c.rect(colX(i) + 6, y + 4, cw - 12, rh - 8); c.fill();
+          c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 11px Inter, Arial'; c.fillText('x', colX(i) + cw / 2, y + 17);
+        });
+        c.textAlign = 'center'; c.fillStyle = '#0f172a'; c.font = 'bold 12px Inter, Arial'; c.fillText(String(r.total), colX(days.length) + totW / 2, y + 17);
+      });
+      const yt = y0 + headH + rows.length * rh;
+      c.fillStyle = '#eff6ff'; c.fillRect(x0, yt, nameW, rh);
+      c.textAlign = 'left'; c.fillStyle = '#0f172a'; c.fillText('Cộng', x0 + 6, yt + 17); c.textAlign = 'center';
+      colTotals.forEach((v, i) => c.fillText(String(v), colX(i) + cw / 2, yt + 17));
+      c.fillText(String(assigned), colX(days.length) + totW / 2, yt + 17);
+      c.strokeStyle = '#cbd5e1'; c.lineWidth = 1;
+      for (let ri = 0; ri <= rows.length + 1; ri++) { const y = y0 + headH + ri * rh; c.beginPath(); c.moveTo(x0, y); c.lineTo(W - 10, y); c.stroke(); }
+      for (let i = 0; i <= days.length + 1; i++) { const x = i === 0 ? x0 + nameW : colX(i); c.beginPath(); c.moveTo(x, y0); c.lineTo(x, yt + rh); c.stroke(); }
+      c.strokeRect(x0, y0, W - 20, yt + rh - y0);
+      const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `lich-chuyen-gui-${ym}.png`; a.click();
+      toast('Đã xuất PNG lịch chuyển gửi.', 'success');
+    }
+    function renderTransferTab() {
+      cgEnsure();
+      const { ym, days, rows, colTotals, assigned } = cgMatrix(), hol = cgHolidaySet();
+      const first = days[0], last = days[days.length - 1];
+      const rot = (db.hvRotations || []).filter(r => (!r.from || r.from <= last) && (!r.to || r.to >= first));
+      const colBg = d => { const dk = getDayKey(d); return hol.has(d) ? 'background:#fff7ed' : (dk === 'T7' || dk === 'CN') ? 'background:#fdf2f4' : ''; };
+      const btn = 'px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium';
+      return `
+        <div class="bg-white rounded-lg border border-slate-300 shadow-2xs p-3.5 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="font-bold text-slate-900 text-sm uppercase">Lịch chuyển gửi Hà Đông - Đi viện HHTM</h2>
+              <p class="text-[11px] text-slate-500 uppercase mt-1">Sở Y tế Hà Nội · Bệnh viện Nhi Hà Nội · Khoa Xét nghiệm</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button class="${btn}" onclick="cgShift(-1)">‹ Tháng trước</button>
+              <span class="px-2 text-xs font-bold text-slate-900">Tháng ${ym.slice(5)}/${ym.slice(0, 4)}</span>
+              <button class="${btn}" onclick="cgShift(1)">Tháng sau ›</button>
+              <button class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold" onclick="cgPNG()">↓ Xuất PNG</button>
+              <button class="${btn}" onclick="cgCSV()">↓ Xuất CSV</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="${btn}" onclick="cgFillTurns()">Điền các ngày trống theo lượt</button>
+            <span class="text-[11px] text-slate-500">Bấm ô để đánh dấu x; bấm lại để bỏ. Mỗi ngày một học viên. Chỉ hiển thị học viên đang hoạt động trong tháng; ngày nghỉ và vắng mặt không thể chọn.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-600">
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm" style="background:#0b6fb8"></span> Đã phân công</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm" style="background:#e11d48"></span> Thứ Bảy / Chủ nhật</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm" style="background:#fb923c"></span> Ngày lễ</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-slate-300"></span> Nghỉ / vắng mặt</span>
+            <span class="font-semibold text-slate-700">Đã xếp ${assigned}/${days.length} ngày</span>
+          </div>
+          <details class="border border-slate-300 rounded">
+            <summary class="px-3 py-2 text-xs cursor-pointer">Lịch học tại Cấp cứu · ${rot.length} học viên</summary>
+            <div class="px-3 pb-2 text-xs">
+              ${rot.length ? `<table class="w-full med-table text-xs"><thead><tr class="bg-slate-100 text-left"><th class="px-2 py-1">Học viên</th><th class="px-2 py-1">Nhóm</th><th class="px-2 py-1">Từ ngày</th><th class="px-2 py-1">Đến ngày</th></tr></thead><tbody>
+                ${rot.map(r => `<tr><td class="px-2 py-1">${cgName(getStaff(r.id)) || r.id}</td><td class="px-2 py-1">${r.group || ''}</td><td class="px-2 py-1">${r.from ? fmtVN(r.from) : ''}</td><td class="px-2 py-1">${r.to ? fmtVN(r.to) : ''}</td></tr>`).join('')}
+              </tbody></table>` : '<p class="text-slate-500 py-1">Không có học viên học tại Cấp cứu trong tháng này.</p>'}
+            </div>
+          </details>
+          <div class="overflow-x-auto border border-slate-300 rounded">
+            <table class="border-collapse text-[11px] w-full" style="min-width:${260 + days.length * 34}px">
+              <thead>
+                <tr style="background:#dbeafe">
+                  <th class="text-left px-2 py-1.5 border-r border-slate-300 sticky left-0" style="background:#dbeafe;min-width:200px">Học viên</th>
+                  ${days.map(d => `<th class="border-r border-slate-200 px-0.5 py-1 text-center" style="min-width:34px;${colBg(d) ? colBg(d) : ''}"><div class="font-bold">${d.slice(8)}</div><div class="text-[9px] font-medium">${getDayKey(d).replace('T', 'T.')}</div></th>`).join('')}
+                  <th class="px-2 py-1.5 text-center" style="min-width:64px">Tổng ngày</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((r, ri) => `
+                  <tr class="border-t border-slate-200">
+                    <td class="px-2 py-1 font-semibold text-slate-800 border-r border-slate-300 sticky left-0 bg-white whitespace-nowrap">${ri + 1}. ${cgName(r.s)}</td>
+                    ${days.map((d, i) => {
+                      const on = r.cells[i], why = on ? '' : cgBlocked(r.s, d);
+                      return `<td class="border-r border-slate-200 text-center p-0.5" style="${why ? 'background:#e2e8f0' : colBg(d)}">
+                        <button title="${fmtVN(d)}${why ? ' — ' + why : ''}" onclick="cgToggle('${r.s.id}','${d}')" class="w-6 h-5 rounded text-[10px] font-bold ${on ? 'text-white' : why ? 'text-slate-400 cursor-not-allowed' : 'text-transparent hover:bg-sky-100'}" style="${on ? 'background:#0b6fb8' : ''}">${on ? 'x' : why ? '–' : '·'}</button></td>`;
+                    }).join('')}
+                    <td class="text-center font-bold" style="background:#eff6ff">${r.total}</td>
+                  </tr>`).join('') || `<tr><td colspan="${days.length + 2}" class="px-3 py-4 text-center text-slate-500">Không có học viên hoạt động trong tháng.</td></tr>`}
+                <tr class="border-t border-slate-300 font-bold" style="background:#eff6ff">
+                  <td class="px-2 py-1 border-r border-slate-300 sticky left-0" style="background:#eff6ff">Cộng</td>
+                  ${colTotals.map(v => `<td class="text-center border-r border-slate-200">${v}</td>`).join('')}
+                  <td class="text-center">${assigned}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    /*************************************************************************
      * 16. MAIN RENDER ENTRYPOINT
      *************************************************************************/
     function render() {
@@ -2548,8 +2755,9 @@ function jsonOut(obj) {
         case 'tab3': main.innerHTML = renderTab3(); break;
         case 'tab4': main.innerHTML = renderTab4(); break;
         case 'tab5': main.innerHTML = renderTab5(); break;
-        case 'tab6': main.innerHTML = renderTab6(); break;
+        case 'tab6': main.innerHTML = renderTransferTab(); break;
         case 'tab7': main.innerHTML = renderTab7(); break;
+        case 'tab8': main.innerHTML = renderTab6(); break;
         default: main.innerHTML = renderTab1();
       }
     }
