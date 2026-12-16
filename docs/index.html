@@ -1,0 +1,2562 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Điều phối Lịch trực & Phân ca — Khoa Xét nghiệm (Bệnh viện Nhi Hà Nội)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f0f7f9;
+      color: #0f172a;
+      font-size: 13px;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    .med-table th, .med-table td { border-color: #cbd5e1; }
+    @media print {
+      body { background: #fff !important; font-size: 11px; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-box { box-shadow: none !important; border: 1px solid #94a3b8 !important; page-break-inside: avoid; }
+      @page { size: A4 portrait; margin: 10mm; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- DRAG & DROP OVERLAY -->
+  <div id="drop-overlay" class="fixed inset-0 bg-teal-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-6 pointer-events-none">
+    <div class="bg-white rounded-xl border-2 border-dashed border-teal-500 p-8 text-center max-w-md shadow-2xl">
+      <div class="w-12 h-12 rounded-full bg-teal-100 text-teal-700 mx-auto flex items-center justify-center mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+      </div>
+      <h3 class="text-base font-bold text-slate-900">Thả tệp JSON lichxn2 vào đây</h3>
+      <p class="text-xs text-slate-600 mt-1">Hệ thống sẽ tự động nạp lịch trực, danh sách 50 nhân sự, 12 nhóm tua và phân công vị trí.</p>
+    </div>
+  </div>
+
+  <!-- HEADER & TOP TOOLBAR -->
+  <header class="bg-white border-b border-teal-200 sticky top-0 z-30 shadow-xs no-print">
+    <div class="w-full px-3 lg:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-teal-600 to-sky-700 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
+          KXN
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-tight">
+              Điều phối Lịch trực & Phân ca — Khoa Xét nghiệm
+            </h1>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+              Bệnh viện Nhi Hà Nội • lichxn2 v1
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2">
+            <span>Kéo thả tệp <code class="text-teal-700 font-semibold">.json</code> bất kỳ đâu để nạp</span>
+            <span>•</span>
+            <span id="sync-badge" class="inline-flex items-center gap-1 text-emerald-700 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Lưu cục bộ tự động
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="document.getElementById('json-file-input').click()" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Nạp file JSON (.json)
+        </button>
+
+        <button onclick="openSheetsApiModal()" class="px-2.5 py-1.5 rounded-md border border-teal-600 bg-teal-50 hover:bg-teal-100 text-teal-900 font-semibold text-xs transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+          API Đồng bộ Sheets
+        </button>
+
+        <button onclick="downloadJsonFile()" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition flex items-center gap-1">
+          <svg class="w-3.5 h-3.5 text-sky-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Lưu JSON
+        </button>
+
+        <button onclick="exportMonthCsv()" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition">
+          Xuất CSV
+        </button>
+
+        <button onclick="exportMonthExcel()" class="px-2.5 py-1.5 rounded-md border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs transition">
+          Xuất Excel (.xls)
+        </button>
+
+        <button onclick="window.print()" class="px-3 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs transition flex items-center gap-1 shadow-2xs">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          In phiếu A4
+        </button>
+      </div>
+    </div>
+
+    <!-- 7 NAVIGATION TABS -->
+    <div class="w-full px-3 lg:px-5 py-1.5 bg-sky-50/70 border-t border-teal-100 flex items-center gap-1 overflow-x-auto" id="nav-tabs"></div>
+  </header>
+
+  <!-- PRINT HEADER (ONLY VISIBLE ON PRINT A4) -->
+  <div class="hidden print-only mb-3 border-b-2 border-slate-800 pb-2">
+    <div class="flex justify-between items-center">
+      <div>
+        <div class="font-bold text-sm uppercase">BỆNH VIỆN NHI HÀ NỘI — KHOA XÉT NGHIỆM</div>
+        <div class="text-xs">PHIẾU ĐIỀU PHỐI LỊCH TRỰC & PHÂN CÔNG CÔNG VIỆC HÀNG NGÀY</div>
+      </div>
+      <div class="text-right text-xs">
+        <div>Mã biểu mẫu: <strong>KXN.LichTruc.lichxn2</strong></div>
+        <div id="print-date-label"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none no-print"></div>
+
+  <!-- MAIN WORKSPACE -->
+  <main id="main-workspace" class="flex-1 w-full px-3 lg:px-5 py-3.5"></main>
+
+  <!-- MODAL BACKDROP -->
+  <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 hidden items-center justify-center p-3 overflow-y-auto no-print">
+    <div id="modal-box" class="bg-white rounded-lg border border-slate-300 shadow-xl w-full max-w-2xl overflow-hidden my-auto"></div>
+  </div>
+
+  <!-- HIDDEN FILE INPUT -->
+  <input type="file" id="json-file-input" accept=".json,application/json" class="hidden" onchange="handleJsonFileUpload(event)" />
+
+  <script>
+    /*************************************************************************
+     * 1. CONSTANTS & DATE UTILITIES
+     *************************************************************************/
+    const STORAGE_KEY = 'KXN_LICHXN2_STATE_V1';
+    const API_CFG_KEY = 'KXN_SHEETS_API_CFG_V1';
+
+    const DAY_KEYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const DAY_NAMES = {
+      T2: 'Thứ Hai', T3: 'Thứ Ba', T4: 'Thứ Tư', T5: 'Thứ Năm',
+      T6: 'Thứ Sáu', T7: 'Thứ Bảy', CN: 'Chủ Nhật'
+    };
+
+    const SHIFT_META = {
+      S: { label: 'Ca S (07:30–11:30)', start: 450, end: 690, badge: 'bg-sky-100 text-sky-900 border-sky-300' },
+      C: { label: 'Ca C (13:30–17:30)', start: 810, end: 1050, badge: 'bg-indigo-100 text-indigo-900 border-indigo-300' },
+      X: { label: 'Ca X (07:30–16:30)', start: 450, end: 990, badge: 'bg-teal-100 text-teal-900 border-teal-300' },
+      GAY: { label: 'Ca Gãy (09:00–17:30)', start: 540, end: 1050, badge: 'bg-amber-100 text-amber-950 border-amber-400 font-bold' }
+    };
+
+    const REFERRAL_PARTNERS = [
+      'BV Việt Nam – Cuba',
+      'Viện Bỏng Quốc gia',
+      'Viện Huyết học – Truyền máu TW',
+      'Labhouse',
+      'BVĐK Hà Đông'
+    ];
+
+    function toISO(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function parseISO(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function addDays(str, delta) {
+      const d = parseISO(str);
+      d.setDate(d.getDate() + delta);
+      return toISO(d);
+    }
+    function fmtVN(str) {
+      if (!str) return '';
+      const [y, m, d] = str.split('-');
+      return `${d}/${m}/${y}`;
+    }
+    function fmtShort(str) {
+      if (!str) return '';
+      const [, m, d] = str.split('-');
+      return `${d}/${m}`;
+    }
+    function getDayKey(str) {
+      const dow = parseISO(str).getDay();
+      return dow === 0 ? 'CN' : `T${dow + 1}`;
+    }
+    function isWeekend(str) {
+      const dk = getDayKey(str);
+      return dk === 'T7' || dk === 'CN';
+    }
+
+    /*************************************************************************
+     * 2. SEED DATA GENERATOR (lichxn2 v1: Nov 2026 - Jan 2027, 50 Staff, 12 Groups)
+     *************************************************************************/
+    function buildSeedLichxn2() {
+      // 12 Rotation Groups matching Khoa XN
+      const groups = [
+        { id: 'G01', name: 'Nhóm 1', order: 1 },
+        { id: 'G02', name: 'Nhóm 2', order: 2 },
+        { id: 'G02P', name: "Team 2'", order: 3 },
+        { id: 'G03', name: 'Nhóm 3', order: 4 },
+        { id: 'G03P', name: "3'", order: 5 },
+        { id: 'G04', name: 'Nhóm 4', order: 6 },
+        { id: 'G05', name: 'Nhóm 5', order: 7 },
+        { id: 'G06', name: 'Nhóm 6', order: 8 },
+        { id: 'G06P', name: "6'", order: 9 },
+        { id: 'G07', name: 'Nhóm 7', order: 10 },
+        { id: 'G08', name: 'Nhóm 8', order: 11 },
+        { id: 'G08P', name: "8'", order: 12 },
+      ];
+
+      // 50 Staff Members (Bác sĩ, KTV, Nhân viên, Học viên)
+      const staffData = [
+        // Bác sĩ (10)
+        ['NV01', 'TS.BS. Nguyễn Thị Lan Anh', 'Bác sĩ', 'Nhóm 1', 'full_day', ['qlk', 'hh', 'tm']],
+        ['NV02', 'ThS.BS. Trần Minh Quân', 'Bác sĩ', 'Nhóm 2', 'full_day', ['hs', 'qlcl']],
+        ['NV03', 'BS.CKI. Lê Thu Hương', 'Bác sĩ', "Team 2'", 'full_day', ['vsc', 'vst']],
+        ['NV04', 'ThS.BS. Phạm Quốc Việt', 'Bác sĩ', 'Nhóm 3', 'full_day', ['gpb', 'dt']],
+        ['NV05', 'BS. Vũ Thị Hồng Nhung', 'Bác sĩ', "3'", 'full_day', ['hh', 'tm']],
+        ['NV06', 'ThS.BS. Hoàng Văn Dũng', 'Bác sĩ', 'Nhóm 4', 'full_day', ['hs', 'dt']],
+        ['NV07', 'BS. Đặng Thị Mai Phương', 'Bác sĩ', 'Nhóm 5', 'full_day', ['vsc', 'qlcl']],
+        ['NV08', 'ThS.BS. Bùi Quang Huy', 'Bác sĩ', 'Nhóm 6', 'full_day', ['gpb', 'qlk']],
+        ['NV09', 'BS. Ngô Thị Thanh Tâm', 'Bác sĩ', "6'", 'full_day', ['hh', 'hs']],
+        ['NV10', 'ThS.BS. Đỗ Anh Tuấn', 'Bác sĩ', 'Nhóm 7', 'full_day', ['dt', 'tm']],
+
+        // KTV (26)
+        ['NV11', 'KTV. Nguyễn Văn Hùng', 'KTV', 'Nhóm 8', 'full_day', ['nm', 'hh']],
+        ['NV12', 'KTV. Trần Thị Bích Ngọc', 'KTV', "8'", 'full_day', ['hh', 'tm']],
+        ['NV13', 'ThS.KTV. Lê Hoàng Nam', 'KTV', 'Nhóm 1', 'full_day', ['dt', 'qlkt']],
+        ['NV14', 'KTV. Phạm Thị Thu Thủy', 'KTV', 'Nhóm 2', 'full_day', ['hs', 'nm']],
+        ['NV15', 'KTV. Vũ Đức Mạnh', 'KTV', "Team 2'", 'full_day', ['tm', 'hh']],
+        ['NV16', 'KTV. Hoàng Thị Lan', 'KTV', 'Nhóm 3', 'full_day', ['vsc', 'vst']],
+        ['NV17', 'KTV. Đặng Văn Sơn', 'KTV', "3'", 'full_day', ['nm', 'hs']],
+        ['NV18', 'KTV. Bùi Thị Kim Oanh', 'KTV', 'Nhóm 4', 'full_day', ['gpb', 'qlcl']],
+        ['NV19', 'KTV. Ngô Minh Đức', 'KTV', 'Nhóm 5', 'full_day', ['dt', 'hs']],
+        ['NV20', 'KTV. Đỗ Thị Phương Thảo', 'KTV', 'Nhóm 6', 'full_day', ['vst', 'nm']],
+        ['NV21', 'KTV. Lý Thị Hồng Hạnh', 'KTV', "6'", 'full_day', ['hh', 'nm']],
+        ['NV22', 'KTV. Phan Anh Tú', 'KTV', 'Nhóm 7', 'full_day', ['tm', 'qlkt']],
+        ['NV23', 'KTV. Chu Văn Long', 'KTV', 'Nhóm 8', 'full_day', ['vsc', 'vst']],
+        ['NV24', 'KTV. Đinh Thị Yến', 'KTV', "8'", 'full_day', ['hs', 'nm']],
+        ['NV25', 'KTV. Tạ Quang Khải', 'KTV', 'Nhóm 1', 'full_day', ['hh', 'tm']],
+        ['NV26', 'KTV. Trịnh Thị Ngọc Ánh', 'KTV', 'Nhóm 2', 'full_day', ['vst', 'nm']],
+        ['NV27', 'KTV. Nguyễn Hữu Phước', 'KTV', "Team 2'", 'full_day', ['hs', 'qlkt']],
+        ['NV28', 'KTV. Vũ Thị Tuyết Mai', 'KTV', 'Nhóm 3', 'full_day', ['nm', 'hh']],
+        ['NV29', 'KTV. Trần Đình Trọng', 'KTV', "3'", 'full_day', ['tm', 'hh']],
+        ['NV30', 'KTV. Lê Thị Mỹ Linh', 'KTV', 'Nhóm 4', 'full_day', ['vsc', 'nm']],
+        ['NV31', 'KTV. Phạm Văn Cường', 'KTV', 'Nhóm 5', 'full_day', ['hs', 'vst']],
+        ['NV32', 'KTV. Nguyễn Thị Thu Hà', 'KTV', 'Nhóm 6', 'full_day', ['dt', 'gpb']],
+        ['NV33', 'KTV. Hoàng Minh Hiếu', 'KTV', "6'", 'full_day', ['nm', 'tm']],
+        ['NV34', 'KTV. Đặng Thị Khánh Ly', 'KTV', 'Nhóm 7', 'full_day', ['hh', 'vst']],
+        ['NV35', 'KTV. Bùi Văn Thành', 'KTV', 'Nhóm 8', 'full_day', ['hs', 'nm']],
+        ['NV36', 'KTV. Ngô Thị Diệu Linh', 'KTV', "8'", 'full_day', ['qlcl', 'tt']],
+
+        // Nhân viên hành chính / điều dưỡng / kỹ thuật hỗ trợ (6)
+        ['NV37', 'CN. Nguyễn Thị Thanh Bình', 'Nhân viên', 'Không trực', 'full_day', ['hc', 'tt']],
+        ['NV38', 'CN. Trần Văn Hòa', 'Nhân viên', 'Không trực', 'full_day', ['hc', 'qlkt']],
+        ['NV39', 'ĐD. Lê Thị Hồng Gấm', 'Nhân viên', 'Không trực', 'full_day', ['nm', 'hc']],
+        ['NV40', 'CN. Phạm Thị Thu Trang', 'Nhân viên', 'Không trực', 'full_day', ['tt', 'qlcl']],
+        ['NV41', 'KS. Vũ Minh Tuấn', 'Nhân viên', 'Không trực', 'full_day', ['qlkt', 'hc']],
+        ['NV42', 'ĐD. Hoàng Thị Ngọc Mai', 'Nhân viên', 'Không trực', 'full_day', ['nm', 'vst']],
+
+        // Học viên (8) - Một số HV làm sáng nghỉ chiều sau trực, một số chưa xác nhận để kiểm thử Tab 3
+        ['NV43', 'HV. Nguyễn Khánh Linh', 'Học viên', 'Nhóm 1', 'morning_only', ['nm', 'hh']],
+        ['NV44', 'HV. Trần Gia Bảo', 'Học viên', 'Nhóm 2', 'morning_only', ['nm', 'hs']],
+        ['NV45', 'HV. Lê Minh Châu', 'Học viên', 'Nhóm 3', 'unconfirmed', ['nm', 'vst']],
+        ['NV46', 'HV. Phạm Hoàng Nam', 'Học viên', 'Nhóm 4', 'morning_only', ['nm', 'tm']],
+        ['NV47', 'HV. Vũ Thị Phương Anh', 'Học viên', 'Nhóm 5', 'unconfirmed', ['nm', 'hh']],
+        ['NV48', 'HV. Đặng Quốc Bảo', 'Học viên', 'Nhóm 6', 'morning_only', ['nm', 'hs']],
+        ['NV49', 'HV. Bùi Thị Thảo Vy', 'Học viên', 'Nhóm 7', 'morning_only', ['nm', 'vst']],
+        ['NV50', 'HV. Ngô Đức Duy', 'Học viên', 'Nhóm 8', 'morning_only', ['nm', 'tm']],
+      ];
+
+      const staff = staffData.map(([id, name, role, group, postShiftRule, skills]) => ({
+        id, name, role, group, postShiftRule, skills, active: true
+      }));
+
+      // Positions list matching lichxn2
+      const positions = [
+        { id: 'nm', name: 'Nhận mẫu (nm)', order: 1, prioritySplit: true, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] },
+        { id: 'hh', name: 'Huyết học (hh)', order: 2, prioritySplit: true, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] },
+        { id: 'tm', name: 'Truyền máu (tm)', order: 3, prioritySplit: true, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] },
+        { id: 'hs', name: 'Hóa sinh – Miễn dịch (hs)', order: 4, prioritySplit: true, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] },
+        { id: 'vsc', name: 'Vi sinh nuôi cấy (vsc)', order: 5, prioritySplit: false, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7'] },
+        { id: 'vst', name: 'Vi sinh test nhanh (vst)', order: 6, prioritySplit: true, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] },
+        { id: 'gpb', name: 'Giải phẫu bệnh (gpb)', order: 7, prioritySplit: false, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6'] },
+        { id: 'dt', name: 'Di truyền – SHPT (dt)', order: 8, prioritySplit: false, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7'] },
+        { id: 'qlcl', name: 'Quản lý chất lượng (qlcl)', order: 9, prioritySplit: false, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6'] },
+        { id: 'qlkt', name: 'Quản lý kỹ thuật (qlkt)', order: 10, prioritySplit: false, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6'] },
+        { id: 'qlk', name: 'Quản lý khoa (qlk)', order: 11, prioritySplit: false, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6'] },
+        { id: 'hc', name: 'Hành chính (hc)', order: 12, prioritySplit: false, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6'] },
+        { id: 'tt', name: 'Truyền thông (tt)', order: 13, prioritySplit: false, activeDays: ['T2', 'T3', 'T4', 'T5', 'T6'] },
+      ];
+
+      // Build duty schedule from 2026-11-01 to 2027-01-31 (92 days) using 12-group rotation
+      const duty = {};
+      const locked = {};
+      const assign = {};
+      const leave = {};
+      const hopText = {};
+
+      const hvPool = ['NV43', 'NV44', 'NV45', 'NV46', 'NV47', 'NV48', 'NV49', 'NV50'];
+      const rPool = ['NV01', 'NV02', 'NV04', 'NV06', 'NV08', 'NV10'];
+      const gPool = ['NV11', 'NV15', 'NV18', 'NV22', 'NV25', 'NV29', 'NV33'];
+
+      let cur = '2026-11-01';
+      const end = '2027-01-31';
+      let dayCounter = 0;
+
+      while (cur <= end) {
+        const grp = groups[dayCounter % groups.length];
+        const dk = getDayKey(cur);
+        const weekend = dk === 'T7' || dk === 'CN';
+        const hvId = weekend ? hvPool[dayCounter % hvPool.length] : null;
+
+        duty[cur] = {
+          groupId: grp.id,
+          d: grp.name,
+          r: rPool[dayCounter % rPool.length],
+          g: gPool[dayCounter % gPool.length],
+          hvtc: hvId ? [hvId] : [],
+          buTruc: []
+        };
+
+        // Lock all of Nov 2026 and Dec 1..15, 2026 so user can test running Dec 16..31 & Jan 2027
+        if (cur <= '2026-12-15') {
+          locked[cur] = true;
+        }
+
+        dayCounter++;
+        cur = addDays(cur, 1);
+      }
+
+      // Cross-month HV comp-off example: HV trực cuối tháng 12 (2026-12-27 CN) -> nghỉ bù đầu tháng 01 (2027-01-04)
+      duty['2026-12-27'].hvtc = ['NV43'];
+      duty['2027-01-04'].buTruc = [{ staffId: 'NV43', fromDutyDate: '2026-12-27', session: 'Cả ngày', approved: true }];
+      duty['2026-12-26'].hvtc = ['NV44'];
+      duty['2027-01-05'].buTruc = [{ staffId: 'NV44', fromDutyDate: '2026-12-26', session: 'Cả ngày', approved: true }];
+      duty['2026-12-20'].hvtc = ['NV45'];
+      duty['2026-12-22'].buTruc = [{ staffId: 'NV45', fromDutyDate: '2026-12-20', session: 'Cả ngày', approved: false }];
+
+      // Sample detailed assignments around 2026-12-15 and 2026-12-16 (today)
+      assign['2026-12-16'] = {
+        nm: [
+          { staffId: 'NV43', shift: 'GAY', note: 'Ca gãy tiếp nhận mẫu cao điểm sáng-chiều' },
+          { staffId: 'NV14', shift: 'S', note: 'Phân loại mẫu nội trú' },
+          { staffId: 'NV39', shift: 'C', note: 'Tiếp nhận mẫu ngoại trú' }
+        ],
+        hh: [
+          { staffId: 'NV11', shift: 'X', note: 'Máy Sysmex XN-1000' },
+          { staffId: 'NV43', shift: 'C', note: 'Hỗ trợ đọc lam (Cố tình tạo trùng ca gãy để kiểm thử cảnh báo)' }
+        ],
+        tm: [
+          { staffId: 'NV15', shift: 'X', note: 'Định nhóm máu & phản ứng chéo' },
+          { staffId: 'NV05', shift: 'S', note: 'Duyệt kết quả truyền máu' }
+        ],
+        hs: [
+          { staffId: 'NV17', shift: 'GAY', note: 'Hệ thống Cobas Pro' },
+          { staffId: 'NV02', shift: 'X', note: 'Valid kết quả Hóa sinh - Miễn dịch' }
+        ],
+        vsc: [
+          { staffId: 'NV16', shift: 'X', note: 'Cấy máu & định danh Vitek' }
+        ],
+        vst: [
+          { staffId: 'NV20', shift: 'GAY', note: 'Test nhanh Cúm A/B, RSV, Dengue' }
+        ],
+        gpb: [
+          { staffId: 'NV04', shift: 'X', note: 'Đọc tiêu bản tế bào học' }
+        ],
+        dt: [
+          { staffId: 'NV13', shift: 'X', note: 'Chạy PCR & giải trình tự' }
+        ],
+        qlcl: [
+          { staffId: 'NV07', shift: 'S', note: 'Kiểm tra nội kiểm IQC đầu giờ' }
+        ],
+        qlkt: [
+          { staffId: 'NV41', shift: 'X', note: 'Bảo trì định kỳ máy phân tích' }
+        ],
+        qlk: [
+          { staffId: 'NV01', shift: 'X', note: 'Điều hành chung & ký duyệt ISO' }
+        ],
+        hc: [
+          { staffId: 'NV37', shift: 'X', note: 'Tổng hợp vật tư tiêu hao' }
+        ],
+        tt: [
+          { staffId: 'NV40', shift: 'S', note: 'Cập nhật sổ tay dịch vụ xét nghiệm' }
+        ]
+      };
+
+      leave['2026-12-16'] = [
+        { staffId: 'NV28', type: 'Nghỉ phép năm', session: 'Cả ngày', note: 'Đã báo cáo Trưởng khoa' },
+        { staffId: 'NV34', type: 'Đi học chuyên khoa', session: 'Buổi chiều', note: 'Học tại ĐH Y Hà Nội' }
+      ];
+
+      hopText['2026-12-16'] = '07:30 Giao ban toàn khoa; 14:00 Họp rà soát quy trình kiểm soát chất lượng ISO 15189:2022.';
+
+      // Tua Di truyền - SHPT (Thứ 7 & Ngày lễ)
+      const geneticsRoster = {
+        staffPool: ['NV13', 'NV19', 'NV32', 'NV04', 'NV06', 'NV10'],
+        schedule: {
+          '2026-12-05': 'NV13',
+          '2026-12-12': 'NV19',
+          '2026-12-19': 'NV32',
+          '2026-12-26': 'NV04',
+          '2027-01-01': 'NV06',
+          '2027-01-02': 'NV10',
+          '2027-01-09': 'NV13',
+          '2027-01-16': 'NV19',
+          '2027-01-23': 'NV32',
+          '2027-01-30': 'NV04',
+        }
+      };
+
+      const holidays = [
+        { id: 'H1', date: '2027-01-01', name: 'Tết Dương lịch 2027', note: 'Trực lễ 24/24 + Tua SHPT lễ' },
+        { id: 'H2', date: '2027-02-06', name: 'Tết Nguyên Đán Đinh Mùi (Mùng 1)', note: 'Tua trực Tết theo lịch khoa' },
+        { id: 'H3', date: '2027-04-16', name: 'Giỗ Tổ Hùng Vương (10/3 ÂL)', note: 'Trực lễ 24/24' },
+        { id: 'H4', date: '2027-04-30', name: 'Ngày Giải phóng miền Nam 30/4', note: 'Trực lễ 24/24' },
+        { id: 'H5', date: '2027-05-01', name: 'Ngày Quốc tế Lao động 1/5', note: 'Trực lễ 24/24' },
+        { id: 'H6', date: '2027-09-02', name: 'Ngày Quốc khánh 2/9', note: 'Trực lễ 24/24' },
+      ];
+
+      // Lịch chuyển gửi ngoại viện (5 đối tác chuẩn)
+      const referrals = [
+        { id: 'RF1', date: '2026-12-16', partner: 'Viện Huyết học – Truyền máu TW', cutoff: '09:30', tests: 'Định type HLA, Miễn dịch huyết học chuyên sâu', staffId: 'NV15', status: 'Đã gửi' },
+        { id: 'RF2', date: '2026-12-16', partner: 'BV Việt Nam – Cuba', cutoff: '10:00', tests: 'Xét nghiệm vi sinh đặc hiệu & kháng sinh đồ nâng cao', staffId: 'NV16', status: 'Đang chuẩn bị' },
+        { id: 'RF3', date: '2026-12-16', partner: 'Labhouse', cutoff: '14:30', tests: 'Giải trình tự gen thế hệ mới & Sàng lọc rối loạn chuyển hóa', staffId: 'NV13', status: 'Chờ lấy mẫu' },
+        { id: 'RF4', date: '2026-12-17', partner: 'Viện Bỏng Quốc gia', cutoff: '09:00', tests: 'Định lượng độc chất & vi lượng chuyên biệt', staffId: 'NV17', status: 'Lên lịch' },
+        { id: 'RF5', date: '2026-12-18', partner: 'BVĐK Hà Đông', cutoff: '10:30', tests: 'Đối chiếu mẫu ngoại kiểm liên phòng xét nghiệm', staffId: 'NV14', status: 'Lên lịch' },
+      ];
+
+      return {
+        schema: 'lichxn2',
+        version: 1,
+        hospital: 'Bệnh viện Nhi Hà Nội',
+        department: 'Khoa Xét nghiệm',
+        groups,
+        staff,
+        positions,
+        duty,
+        locked,
+        assign,
+        leave,
+        hopText,
+        geneticsRoster,
+        holidays,
+        referrals,
+        auditLog: [
+          { time: '16/12/2026 07:35', user: 'Điều phối KXN', action: 'Khởi tạo dữ liệu chuẩn lichxn2 v1 (11/2026 – 01/2027, 50 nhân sự, 12 nhóm tua).' },
+          { time: '16/12/2026 07:50', user: 'Trưởng khoa', action: 'Chốt lịch trực từ 01/11/2026 đến hết 15/12/2026.' }
+        ]
+      };
+    }
+
+    /*************************************************************************
+     * 3. APPLICATION STATE & STORAGE
+     *************************************************************************/
+    let db = loadDb();
+    let ui = {
+      activeTab: 'tab1',
+      selectedDate: '2026-12-16',
+      rotStartDate: '2026-12-16',
+      rotEndDate: '2027-01-31',
+      rotStartGroupId: 'G04', // Auto-computed from previous day
+      pendingDiff: null,      // Array of diff changes waiting for "Áp dụng thay đổi"
+      hvMonthFilter: '2026-12',
+      referralDateFilter: 'all',
+      referralPartnerFilter: 'all',
+      summaryMonth: '2026-12'
+    };
+
+    function loadDb() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.schema === 'lichxn2') return parsed;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      return buildSeedLichxn2();
+    }
+
+    function saveDb(auditMsg = null) {
+      if (auditMsg) {
+        const now = new Date().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        db.auditLog.unshift({ time: now, user: 'Cán bộ điều phối', action: auditMsg });
+        if (db.auditLog.length > 150) db.auditLog.pop();
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      const badge = document.getElementById('sync-badge');
+      if (badge) {
+        const t = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Đã lưu lúc ${t}`;
+      }
+    }
+
+    function getStaff(id) {
+      return db.staff.find(s => s.id === id) || null;
+    }
+    function getGroup(id) {
+      return db.groups.find(g => g.id === id) || null;
+    }
+
+    /*************************************************************************
+     * 4. TOAST, MODAL & DRAG-DROP JSON HANDLERS
+     *************************************************************************/
+    function toast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-teal-800 text-white border-teal-900',
+        warning: 'bg-amber-600 text-white border-amber-700',
+        error: 'bg-rose-700 text-white border-rose-800',
+        info: 'bg-slate-800 text-white border-slate-900'
+      };
+      el.className = `pointer-events-auto px-3.5 py-2.5 rounded-lg border shadow-lg text-xs font-medium flex items-center justify-between gap-3 ${styles[type] || styles.info}`;
+      el.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.remove()" class="opacity-75 hover:opacity-100 font-bold">✕</button>`;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    function openModal(html, widthClass = 'max-w-2xl') {
+      const bd = document.getElementById('modal-backdrop');
+      const box = document.getElementById('modal-box');
+      box.className = `bg-white rounded-lg border border-slate-300 shadow-2xl w-full ${widthClass} overflow-hidden my-auto`;
+      box.innerHTML = html;
+      bd.classList.remove('hidden');
+      bd.classList.add('flex');
+    }
+
+    function closeModal() {
+      const bd = document.getElementById('modal-backdrop');
+      bd.classList.add('hidden');
+      bd.classList.remove('flex');
+    }
+
+    // Global Drag & Drop JSON
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      document.getElementById('drop-overlay').classList.remove('hidden');
+      document.getElementById('drop-overlay').classList.add('flex');
+    });
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        document.getElementById('drop-overlay').classList.add('hidden');
+        document.getElementById('drop-overlay').classList.remove('flex');
+      }
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      document.getElementById('drop-overlay').classList.add('hidden');
+      document.getElementById('drop-overlay').classList.remove('flex');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) importJsonFromFile(file);
+    });
+
+    function handleJsonFileUpload(e) {
+      const file = e.target.files?.[0];
+      if (file) importJsonFromFile(file);
+      e.target.value = '';
+    }
+
+    // Chuyển bản sao lưu của ứng dụng gốc lichtruclv ({format:'lichxn2', data:{...}}) sang cấu trúc dashboard
+    function convertLegacyBackup(raw) {
+      const S = raw.data || {};
+      const tnName = t => (S.tn && S.tn[t]) || ('Nhóm ' + t);
+      const dates = Object.keys(S.duty || {}).sort();
+      // Thứ tự vòng tua: lấy chu kỳ quan sát được trong tháng đang mở (dừng khi một nhóm lặp lại)
+      let order = [];
+      const mo = S.mo || (dates.length ? dates[dates.length - 1].slice(0, 7) : '');
+      for (const d of dates.filter(x => x.startsWith(mo))) {
+        const t = Number(S.duty[d].d);
+        if (!t) continue;
+        if (order.includes(t)) break;
+        order.push(t);
+      }
+      if (order.length < 2) order = Array.from({ length: Number(S.nt) || 8 }, (_, i) => i + 1);
+      const gid = t => 'T' + t;
+      const groups = order.map((t, i) => ({ id: gid(t), name: tnName(t), order: i + 1 }));
+      const roleMap = { BS: 'Bác sĩ', NV: 'KTV', HV: 'Học viên' };
+      const staff = (S.staff || []).map(s => {
+        const teams = (s.teams && s.teams.length ? s.teams : (s.team ? [s.team] : [])).map(Number);
+        const rt = teams.find(t => order.includes(t));
+        const group = rt ? tnName(rt) : (s.team ? tnName(s.team) : 'Không trực');
+        return {
+          id: s.id, name: s.full || s.name, short: s.name, role: roleMap[s.role] || s.role || 'Nhân viên', group,
+          postShiftRule: s.role === 'HV' ? 'morning_only' : 'full_day',
+          skills: s.pos || [], active: !s.off, spec: s.spec || ''
+        };
+      });
+      const W5 = ['T2', 'T3', 'T4', 'T5', 'T6'];
+      const posDefs = [
+        ['nm', 'Nhận mẫu', 1], ['ana', 'ANA (T2, T4, T6)', 0, ['T2', 'T4', 'T6']], ['hh', 'Huyết học', 1], ['tm', 'Truyền máu', 1],
+        ['vhh', 'Valid HH-TM', 0], ['hs', 'Hóa sinh – Miễn dịch', 1], ['vhs', 'Valid HS-MD', 0], ['vsc', 'Vi sinh nuôi cấy', 0],
+        ['vst', 'Vi sinh test nhanh', 1], ['gpb', 'Giải phẫu bệnh', 0], ['dt', 'Di truyền SHPT', 0], ['qlkt', 'QL Kỹ thuật', 0],
+        ['qlcl', 'QLCL', 0], ['hck', 'Hành chính – Kho', 0], ['hcc', 'Hành chính – Công đoàn', 0], ['qlk', 'QL Khoa', 0], ['hop', 'Họp/Hội thảo', 0]
+      ];
+      (S.cpos || []).forEach(p => posDefs.push([p.id, p.n || p.id, 0]));
+      const positions = posDefs.map(([id, n, pr, days], i) => ({
+        id, name: `${n} (${id})`, order: i + 1, prioritySplit: Boolean(pr), activeDays: days || W5
+      }));
+      const duty = {};
+      dates.forEach(d => {
+        const x = S.duty[d] || {}, t = Number(x.d);
+        duty[d] = {
+          groupId: t ? gid(t) : '', d: t ? tnName(t) : 'Chưa xếp', r: '', g: '',
+          hvtc: (S.hvtc && S.hvtc.days && S.hvtc.days[d] && S.hvtc.days[d].members) || [],
+          buTruc: [], members: x.members || null
+        };
+      });
+      const locked = {};
+      Object.keys(S.final || {}).forEach(d => { if (S.final[d]) locked[d] = true; });
+      const assign = {};
+      Object.keys(S.assign || {}).forEach(k => {
+        const [d, pos, sh] = k.split('|');
+        (S.assign[k] || []).forEach(id => {
+          ((assign[d] = assign[d] || {})[pos] = assign[d][pos] || []).push({ staffId: id, shift: sh === 'S' || sh === 'C' ? sh : 'X', note: '' });
+        });
+      });
+      const leave = {};
+      (Array.isArray(S.leave) ? S.leave : []).forEach(l => {
+        if (!l || !l.date || l.st === 'no') return;
+        (leave[l.date] = leave[l.date] || []).push({
+          staffId: l.sid, type: l.type || 'Nghỉ phép',
+          session: l.shift === 'S' ? 'Buổi sáng' : l.shift === 'C' ? 'Buổi chiều' : 'Cả ngày',
+          note: l.st === 'ok' ? 'Đã duyệt' : 'Chờ duyệt'
+        });
+      });
+      const sched = {};
+      Object.keys(S.shpt || {}).forEach(d => { if (S.shpt[d] && S.shpt[d].duty) sched[d] = S.shpt[d].duty; });
+      const pool = [...new Set([...staff.filter(s => s.skills.includes('dt')).map(s => s.id), ...Object.values(sched)])];
+      const holidays = Object.keys(S.holidays || {}).sort().map((d, i) => ({ id: 'H' + (i + 1), date: d, name: String(S.holidays[d] || 'Ngày lễ'), note: '' }));
+      const referrals = Object.keys(S.transferSchedule || {}).sort().map((d, i) => ({
+        id: 'RF' + (i + 1), date: d, partner: 'Chuyển gửi mẫu', cutoff: '', tests: '', staffId: S.transferSchedule[d], status: 'Lên lịch'
+      }));
+      return {
+        schema: 'lichxn2', version: 1, hospital: 'Bệnh viện Nhi Hà Nội', department: 'Khoa Xét nghiệm',
+        groups, staff, positions, duty, locked, assign, leave, hopText: S.hopText || {},
+        geneticsRoster: { staffPool: pool, schedule: sched }, holidays, referrals,
+        auditLog: [], legacy: S
+      };
+    }
+
+    function importJsonFromFile(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+          if (parsed.format === 'lichxn2' && parsed.data && Array.isArray(parsed.data.staff)) {
+            db = convertLegacyBackup(parsed);
+            const ds = Object.keys(db.duty).sort();
+            if (ds.length) {
+              const last = Object.keys(db.locked).sort().pop() || ds[ds.length - 1];
+              const td = new Date(), today = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
+              ui.selectedDate = ds.includes(today) ? today : last;
+            }
+            saveDb(`Nạp bản sao lưu ứng dụng gốc "${file.name}" (${db.staff.length} nhân sự, ${ds.length} ngày trực)`);
+            render();
+            toast(`Đã nạp ${db.staff.length} nhân sự, ${ds.length} ngày trực từ "${file.name}"`, 'success');
+            return;
+          }
+          // Merge safely with seed structure if partial lichxn2 keys are provided
+          const base = buildSeedLichxn2();
+          db = {
+            ...base,
+            ...parsed,
+            schema: 'lichxn2',
+            version: parsed.version || 1
+          };
+          saveDb(`Nạp tệp JSON "${file.name}" (${Object.keys(db.duty || {}).length} ngày trực)`);
+          render();
+          toast(`Đã nạp thành công tệp "${file.name}"!`, 'success');
+        } catch (err) {
+          toast('Lỗi đọc tệp JSON: Định dạng không hợp lệ.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadJsonFile() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lich-phan-ca-${ui.selectedDate}-lichxn2.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      saveDb(`Xuất tệp JSON lichxn2 (${ui.selectedDate})`);
+      toast('Đã tải xuống tệp JSON chuẩn lichxn2!', 'success');
+    }
+
+    /*************************************************************************
+     * 5. GOOGLE SHEETS / APPS SCRIPT API SYNC MODULE
+     *************************************************************************/
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyxYRPGCVaScallMFBdaHqrcCBuDx7s0C9BjdNwcf3VvMtEFdLYwYH8IJ3q8z2uME_d/exec';
+    function getApiConfig() {
+      let c = null;
+      try { c = JSON.parse(localStorage.getItem(API_CFG_KEY)); } catch {}
+      c = c || { url: '', token: '' };
+      if (!c.url) c.url = DEFAULT_API_URL;
+      return c;
+    }
+
+    function saveApiConfig(url, token) {
+      localStorage.setItem(API_CFG_KEY, JSON.stringify({ url: url.trim(), token: token.trim() }));
+    }
+
+    const APPS_SCRIPT_CODE = `const SHEET_JSON = 'LichPhanCa_JSON';
+const SHEET_FLAT = 'TraCuu_Ngay';
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const savedToken = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
+  if (savedToken && p.token !== savedToken) return jsonOut({ ok: false, error: 'Sai API Token.' });
+  const action = p.action || 'getRoster';
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (action === 'getShiftByDate') {
+    const dateStr = e.parameter.date;
+    const raw = readLatestJson(ss);
+    if (!raw || !raw.duty || !raw.duty[dateStr]) {
+      return jsonOut({ ok: false, message: 'Chưa có lịch trực ngày ' + dateStr });
+    }
+    const dayDuty = raw.duty[dateStr];
+    const staffMap = {};
+    (raw.staff || []).forEach(s => staffMap[s.id] = s.name);
+    return jsonOut({
+      ok: true,
+      date: dateStr,
+      trucChinh: dayDuty.d || '',
+      thuongTru: staffMap[dayDuty.r] || dayDuty.r || '',
+      trucGac: staffMap[dayDuty.g] || dayDuty.g || '',
+      hvTangCuong: (dayDuty.hvtc || []).map(id => staffMap[id] || id),
+      assign: (raw.assign && raw.assign[dateStr]) || {},
+      hopText: (raw.hopText && raw.hopText[dateStr]) || ''
+    });
+  }
+  return jsonOut({ ok: true, data: readLatestJson(ss) });
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return jsonOut({ ok: false, error: 'Máy chủ đang bận đồng bộ.' });
+  try {
+    const body = JSON.parse(e.postData.contents);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const savedToken = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
+    if (savedToken && body.token !== savedToken) return jsonOut({ ok: false, error: 'Sai API Token.' });
+
+    if (body.action === 'saveRoster' && body.payload) {
+      let sh = ss.getSheetByName(SHEET_JSON) || ss.insertSheet(SHEET_JSON);
+      const jsonStr = JSON.stringify(body.payload);
+      const chunks = [];
+      for (let i = 0; i < jsonStr.length; i += 45000) chunks.push([jsonStr.slice(i, i + 45000)]);
+      sh.clearContents();
+      sh.getRange(1, 1, 1, 2).setValues([['UPDATED_AT', new Date().toISOString()]]);
+      sh.getRange(2, 1, chunks.length, 1).setValues(chunks);
+      syncFlatSummary(ss, body.payload);
+      return jsonOut({ ok: true, savedAt: new Date().toISOString() });
+    }
+    return jsonOut({ ok: false, error: 'Action không hợp lệ.' });
+  } catch (err) {
+    return jsonOut({ ok: false, error: err.toString() });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function readLatestJson(ss) {
+  const sh = ss.getSheetByName(SHEET_JSON);
+  if (!sh || sh.getLastRow() < 2) return null;
+  const fullStr = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(r => r[0]).join('');
+  return fullStr ? JSON.parse(fullStr) : null;
+}
+
+function syncFlatSummary(ss, payload) {
+  let sh = ss.getSheetByName(SHEET_FLAT) || ss.insertSheet(SHEET_FLAT);
+  const rows = [['Ngay', 'Truc_Chinh_d', 'Thuong_Tru_r', 'Truc_Gac_g', 'HV_Tang_Cuong', 'Ghi_Chu_Hop']];
+  Object.keys(payload.duty || {}).sort().forEach(d => {
+    const it = payload.duty[d] || {};
+    rows.push([d, it.d || '', it.r || '', it.g || '', (it.hvtc || []).join(', '), (payload.hopText && payload.hopText[d]) || '']);
+  });
+  sh.clearContents();
+  sh.getRange(1, 1, rows.length, 6).setValues(rows);
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    function openSheetsApiModal() {
+      const cfg = getApiConfig();
+      openModal(`
+        <div class="px-4 py-3 bg-teal-800 text-white flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-sm">API Đồng bộ Google Sheets & Web Giao ban BM02.QTQL.KXN.01</h3>
+            <p class="text-[11px] text-teal-100">Kết nối kho dữ liệu trung tâm qua Google Apps Script Web App (/exec)</p>
+          </div>
+          <button onclick="closeModal()" class="text-white/80 hover:text-white font-bold text-base">✕</button>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">URL Google Apps Script Web App (<code class="text-teal-700">.../exec</code>):</label>
+            <input type="url" id="api-url-input" value="${cfg.url}" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+              class="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:border-teal-600 font-mono text-[11px]" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">API Token bảo mật (tùy chọn — để trống nếu không đặt):</label>
+            <input type="password" id="api-token-input" value="${cfg.token}" placeholder="Nhập mã token xác thực nội bộ..."
+              class="w-full px-3 py-1.5 rounded border border-slate-300 focus:outline-none focus:border-teal-600" />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button onclick="pushToGoogleSheets()" class="px-3.5 py-2 rounded bg-teal-700 hover:bg-teal-800 text-white font-semibold flex items-center gap-1.5">
+              <span>↑ Đẩy dữ liệu lên Sheets (POST)</span>
+            </button>
+            <button onclick="pullFromGoogleSheets()" class="px-3.5 py-2 rounded bg-sky-700 hover:bg-sky-800 text-white font-semibold flex items-center gap-1.5">
+              <span>↓ Kéo dữ liệu từ Sheets (GET)</span>
+            </button>
+            <button onclick="saveApiOnly()" class="px-3 py-2 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium">
+              Lưu cấu hình
+            </button>
+          </div>
+
+          <div class="border-t border-slate-200 pt-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-bold text-slate-800">Mã Google Apps Script mẫu (<code>Code.gs</code> — có <code>LockService</code>):</span>
+              <button onclick="copyAppsScriptCode()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold">
+                Sao chép nhanh mã Code.gs
+              </button>
+            </div>
+            <textarea id="gas-code-area" readonly rows="8" class="w-full p-2 rounded border border-slate-300 bg-slate-900 text-emerald-300 font-mono text-[11px] leading-relaxed">${APPS_SCRIPT_CODE}</textarea>
+          </div>
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    function saveApiOnly() {
+      const url = document.getElementById('api-url-input').value;
+      const token = document.getElementById('api-token-input').value;
+      saveApiConfig(url, token);
+      toast('Đã lưu cấu hình URL & Token Apps Script!', 'success');
+    }
+
+    function copyAppsScriptCode() {
+      const ta = document.getElementById('gas-code-area');
+      ta.select();
+      document.execCommand('copy');
+      toast('Đã sao chép toàn bộ mã Code.gs vào bộ nhớ tạm!', 'success');
+    }
+
+    async function pushToGoogleSheets() {
+      const url = document.getElementById('api-url-input').value.trim();
+      const token = document.getElementById('api-token-input').value.trim();
+      saveApiConfig(url, token);
+      if (!url) {
+        toast('Vui lòng nhập URL Google Apps Script Web App (/exec) trước khi đẩy dữ liệu.', 'warning');
+        return;
+      }
+      toast('Đang đẩy dữ liệu lichxn2 lên Google Sheets...', 'info');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveRoster', token, payload: db })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          saveDb('Đồng bộ đẩy dữ liệu lên Google Sheets thành công');
+          toast('Đã đẩy dữ liệu lên Google Sheets thành công!', 'success');
+        } else {
+          toast('Lỗi từ Apps Script: ' + (data.error || 'Không xác định'), 'error');
+        }
+      } catch (err) {
+        toast('Không thể kết nối tới URL Apps Script. Kiểm tra quyền truy cập "Anyone".', 'error');
+      }
+    }
+
+    async function pullFromGoogleSheets() {
+      const url = document.getElementById('api-url-input').value.trim();
+      const token = document.getElementById('api-token-input').value.trim();
+      saveApiConfig(url, token);
+      if (!url) {
+        toast('Vui lòng nhập URL Google Apps Script Web App (/exec) trước khi kéo dữ liệu.', 'warning');
+        return;
+      }
+      toast('Đang tải dữ liệu mới nhất từ Google Sheets...', 'info');
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=getRoster&token=${encodeURIComponent(token)}`);
+        const json = await res.json();
+        if (json.ok && json.data) {
+          db = { ...buildSeedLichxn2(), ...json.data };
+          saveDb('Kéo dữ liệu mới nhất từ Google Sheets');
+          closeModal();
+          render();
+          toast('Đã đồng bộ dữ liệu từ Google Sheets về máy!', 'success');
+        } else {
+          toast(json.error || 'Chưa có dữ liệu trên sheet LichPhanCa_JSON.', 'warning');
+        }
+      } catch (err) {
+        toast('Lỗi kết nối GET tới Google Apps Script.', 'error');
+      }
+    }
+
+    /*************************************************************************
+     * 6. VALIDATION ENGINE (SPLIT SHIFT 09:00-17:30, OVERLAPS, DUTY/POST-SHIFT)
+     *************************************************************************/
+    function getPostShiftClassification(dateStr) {
+      const prevDate = addDays(dateStr, -1);
+      const prevDuty = db.duty[prevDate];
+      const fullDayRest = [];
+      const morningOnlyWork = [];
+      const needConfirm = [];
+
+      if (prevDuty && prevDuty.groupId) {
+        const grp = getGroup(prevDuty.groupId);
+        const members = db.staff.filter(s => s.active && s.group === grp?.name);
+        members.forEach(st => {
+          if (st.postShiftRule === 'full_day') fullDayRest.push(st);
+          else if (st.postShiftRule === 'morning_only') morningOnlyWork.push(st);
+          else needConfirm.push(st);
+        });
+      }
+      return { prevDate, prevDuty, fullDayRest, morningOnlyWork, needConfirm };
+    }
+
+    function detectConflictsForDate(dateStr) {
+      const warnings = [];
+      const dayAssign = db.assign[dateStr] || {};
+      const dayDuty = db.duty[dateStr] || {};
+      const postShift = getPostShiftClassification(dateStr);
+      const dayLeaves = db.leave[dateStr] || [];
+
+      const staffIntervals = {}; // staffId -> [{ start, end, posName, shiftLabel }]
+
+      Object.entries(dayAssign).forEach(([posId, items]) => {
+        const pos = db.positions.find(p => p.id === posId);
+        const posName = pos ? pos.name : posId;
+
+        (items || []).forEach(it => {
+          const st = getStaff(it.staffId);
+          if (!st) return;
+          const meta = SHIFT_META[it.shift] || SHIFT_META.S;
+
+          // 1. Time interval overlap check (especially GAY 09:00-17:30 vs S/C/X)
+          if (!staffIntervals[st.id]) staffIntervals[st.id] = [];
+          staffIntervals[st.id].forEach(ex => {
+            if (Math.max(meta.start, ex.start) < Math.min(meta.end, ex.end)) {
+              warnings.push({
+                level: 'error',
+                staffName: st.name,
+                posName: `${ex.posName} ↔ ${posName}`,
+                detail: `Trùng giờ làm việc: ${ex.shiftLabel} trùng với ${meta.label}`
+              });
+            }
+          });
+          staffIntervals[st.id].push({ start: meta.start, end: meta.end, posName, shiftLabel: meta.label });
+
+          // 2. Post-shift check (Ra trực ngày hôm trước)
+          if (postShift.fullDayRest.some(x => x.id === st.id)) {
+            warnings.push({
+              level: 'error',
+              staffName: st.name,
+              posName,
+              detail: `Đang nghỉ ra trực cả ngày (trực ${postShift.prevDuty?.d} ngày ${fmtShort(postShift.prevDate)})`
+            });
+          } else if (postShift.morningOnlyWork.some(x => x.id === st.id) && (it.shift === 'C' || it.shift === 'GAY' || it.shift === 'X')) {
+            warnings.push({
+              level: 'warning',
+              staffName: st.name,
+              posName,
+              detail: `Học viên ra trực chỉ làm buổi sáng, được nghỉ buổi chiều (đang xếp ${meta.label})`
+            });
+          }
+
+          // 3. Approved leave check
+          const lv = dayLeaves.find(l => l.staffId === st.id);
+          if (lv) {
+            warnings.push({
+              level: 'error',
+              staffName: st.name,
+              posName,
+              detail: `Trùng lịch nghỉ "${lv.type}" (${lv.session})`
+            });
+          }
+
+          // 4. Weekend duty HVTC / Compensatory off check
+          const buToday = (dayDuty.buTruc || []).find(b => b.staffId === st.id);
+          if (buToday) {
+            warnings.push({
+              level: 'warning',
+              staffName: st.name,
+              posName,
+              detail: `Đang lịch nghỉ bù trực cuối tuần (${buToday.session})`
+            });
+          }
+        });
+      });
+
+      return warnings;
+    }
+
+    /*************************************************************************
+     * 7. NAVIGATION TABS DEFINITION
+     *************************************************************************/
+    const TABS = [
+      { id: 'tab1', label: '1. Lịch trực & Phân công ngày' },
+      { id: 'tab2', label: '2. Vòng tua 12 nhóm & Chạy lịch' },
+      { id: 'tab3', label: '3. Ra trực & Theo dõi HV' },
+      { id: 'tab4', label: '4. Tua Di truyền – SHPT' },
+      { id: 'tab5', label: '5. Vị trí & Cảnh báo Ca gãy' },
+      { id: 'tab6', label: '6. Lịch chuyển gửi ngoại viện' },
+      { id: 'tab7', label: '7. Tổng hợp công & Lịch sử sửa' },
+    ];
+
+    function renderNavTabs() {
+      const nav = document.getElementById('nav-tabs');
+      nav.innerHTML = TABS.map(t => {
+        const active = ui.activeTab === t.id;
+        return `
+          <button onclick="ui.activeTab='${t.id}'; render();"
+            class="px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition ${
+              active
+                ? 'bg-teal-700 text-white shadow-2xs'
+                : 'bg-white text-slate-700 hover:bg-teal-50 border border-slate-300'
+            }">
+            ${t.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    /*************************************************************************
+     * 8. TAB 1: LỊCH TRỰC & PHÂN CÔNG NGÀY
+     *************************************************************************/
+    function renderTab1() {
+      const dStr = ui.selectedDate;
+      const dayKey = getDayKey(dStr);
+      const isLocked = Boolean(db.locked[dStr]);
+      const dayDuty = db.duty[dStr] || { groupId: '', d: 'Chưa xếp', r: '', g: '', hvtc: [], buTruc: [] };
+      const dayAssign = db.assign[dStr] || {};
+      const dayLeaves = db.leave[dStr] || [];
+      const dayHop = db.hopText[dStr] || '';
+      const conflicts = detectConflictsForDate(dStr);
+      const postShift = getPostShiftClassification(dStr);
+
+      const printLbl = document.getElementById('print-date-label');
+      if (printLbl) printLbl.textContent = `Ngày áp dụng: ${DAY_NAMES[dayKey]}, ${fmtVN(dStr)}`;
+
+      return `
+        <div class="space-y-3">
+          <!-- DATE & LOCK CONTROL BAR -->
+          <div class="bg-white p-3 rounded-lg border border-slate-300 flex flex-wrap items-center justify-between gap-2 shadow-2xs no-print">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="ui.selectedDate=addDays(ui.selectedDate,-1); render();" class="px-2.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 font-medium text-xs">
+                ← Ngày trước
+              </button>
+              <div class="flex items-center gap-1.5 bg-teal-50 border border-teal-200 px-3 py-1 rounded-md">
+                <span class="font-bold text-teal-900 text-xs">${DAY_NAMES[dayKey]}</span>
+                <input type="date" value="${dStr}" onchange="ui.selectedDate=this.value; render();"
+                  class="bg-transparent font-bold text-slate-900 text-xs focus:outline-none" />
+              </div>
+              <button onclick="ui.selectedDate=addDays(ui.selectedDate,1); render();" class="px-2.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 font-medium text-xs">
+                Ngày sau →
+              </button>
+              <button onclick="ui.selectedDate='2026-12-16'; render();" class="px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium">
+                Hôm nay (16/12)
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold border ${
+                isLocked ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300'
+              }">
+                ${isLocked ? '🔒 ĐÃ CHỐT NGÀY (LOCKED)' : '✎ DỰ THẢO (MỞ SỬA)'}
+              </span>
+              <button onclick="toggleDayLock('${dStr}')" class="px-3 py-1.5 rounded font-semibold text-xs text-white transition ${
+                isLocked ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-600 hover:bg-emerald-700'
+              }">
+                ${isLocked ? 'Mở chốt để sửa' : 'Chốt lịch ngày này'}
+              </button>
+            </div>
+          </div>
+
+          <!-- CONFLICTS BANNER -->
+          ${conflicts.length > 0 ? `
+            <div class="bg-rose-50 border border-rose-300 rounded-lg p-3 no-print">
+              <div class="font-bold text-rose-800 text-xs mb-1.5 flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-rose-600 text-white">CẢNH BÁO PHÂN CA (${conflicts.length})</span>
+                <span>Phát hiện trùng giờ ca gãy 09:00–17:30 hoặc xung đột ra trực / nghỉ phép trong ngày ${fmtVN(dStr)}:</span>
+              </div>
+              <ul class="space-y-1 text-xs text-rose-900">
+                ${conflicts.map(c => `<li>• <strong>${c.staffName}</strong> [${c.posName}]: ${c.detail}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+
+          <!-- 4 DUTY GROUPS + COMP-OFF SUMMARY CARDS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 print-box">
+            <div class="bg-white p-3 rounded-lg border border-teal-200 shadow-2xs">
+              <div class="text-[11px] font-semibold text-teal-700 uppercase">Trực chính (d)</div>
+              <div class="text-base font-bold text-slate-900 mt-0.5">${dayDuty.d || '—'}</div>
+              <div class="text-[11px] text-slate-600 mt-1 line-clamp-2">
+                ${db.staff.filter(s => s.group === dayDuty.d).map(s => s.name.replace(/^(TS\.BS\.|ThS\.BS\.|BS\.CKI\.|ThS\.KTV\.|BS\.|KTV\.|HV\.)\s*/, '')).join(', ') || 'Chưa gán nhóm'}
+              </div>
+            </div>
+
+            <div class="bg-white p-3 rounded-lg border border-sky-200 shadow-2xs">
+              <div class="text-[11px] font-semibold text-sky-700 uppercase">Thường trú (r)</div>
+              <div class="text-sm font-bold text-slate-900 mt-0.5">${getStaff(dayDuty.r)?.name || dayDuty.r || '—'}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Bác sĩ trực thường trú chuyên môn</div>
+            </div>
+
+            <div class="bg-white p-3 rounded-lg border border-indigo-200 shadow-2xs">
+              <div class="text-[11px] font-semibold text-indigo-700 uppercase">Trực gác (g)</div>
+              <div class="text-sm font-bold text-slate-900 mt-0.5">${getStaff(dayDuty.g)?.name || dayDuty.g || '—'}</div>
+              <div class="text-[11px] text-slate-500 mt-1">KTV trực gác tăng cường kíp</div>
+            </div>
+
+            <div class="bg-white p-3 rounded-lg border border-amber-200 shadow-2xs">
+              <div class="text-[11px] font-semibold text-amber-700 uppercase">HV Tăng cường (hvtc)</div>
+              <div class="text-sm font-bold text-slate-900 mt-0.5">
+                ${(dayDuty.hvtc || []).map(id => getStaff(id)?.name || id).join(', ') || 'Không có (Ngày thường)'}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1">Áp dụng Thứ 7 & Chủ Nhật</div>
+            </div>
+
+            <div class="bg-white p-3 rounded-lg border border-purple-200 shadow-2xs flex flex-col justify-between">
+              <div>
+                <div class="text-[11px] font-semibold text-purple-700 uppercase">Ra trực & Bù trực</div>
+                <div class="text-[11px] text-slate-700 mt-1">
+                  <strong>Ra trực (${postShift.prevDuty?.d || '—'}):</strong> ${postShift.fullDayRest.length} nghỉ cả ngày, ${postShift.morningOnlyWork.length} HV làm sáng.
+                </div>
+                ${(dayDuty.buTruc || []).length > 0 ? `
+                  <div class="text-[11px] text-purple-900 font-semibold mt-0.5">
+                    Bù trực: ${dayDuty.buTruc.map(b => `${getStaff(b.staffId)?.name} (${b.session})`).join(', ')}
+                  </div>
+                ` : ''}
+              </div>
+              ${!isLocked ? `
+                <button onclick="openEditDayDutyModal('${dStr}')" class="mt-1.5 text-[11px] text-teal-700 hover:underline font-semibold text-left no-print">
+                  ✎ Sửa kíp trực ngày này
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- MAIN POSITION ASSIGNMENT TABLE -->
+          <div class="bg-white rounded-lg border border-slate-300 overflow-x-auto shadow-2xs print-box">
+            <div class="px-3.5 py-2.5 bg-teal-50/80 border-b border-slate-300 flex items-center justify-between">
+              <h2 class="font-bold text-slate-900 text-xs uppercase tracking-wide">Bảng phân công công việc theo vị trí chuyên môn (${DAY_NAMES[dayKey]} — ${fmtVN(dStr)})</h2>
+              <span class="text-[11px] text-slate-500">Ca S: 07:30–11:30 | Ca C: 13:30–17:30 | Ca X: 07:30–16:30 | Ca Gãy: 09:00–17:30</span>
+            </div>
+
+            <table class="w-full border-collapse med-table text-xs">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-300 text-left">
+                  <th class="border-r border-slate-300 px-3 py-2 w-10 text-center">STT</th>
+                  <th class="border-r border-slate-300 px-3 py-2 w-60">Vị trí chuyên môn</th>
+                  <th class="border-r border-slate-300 px-3 py-2">Nhân sự phân công & Ca làm việc</th>
+                  <th class="border-r border-slate-300 px-3 py-2 w-64">Ghi chú nhiệm vụ</th>
+                  <th class="px-3 py-2 w-28 text-center no-print">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${[...db.positions].sort((a, b) => a.order - b.order).map((pos, idx) => {
+                  const isActiveDay = pos.activeDays.includes(dayKey);
+                  const items = dayAssign[pos.id] || [];
+                  return `
+                    <tr class="${!isActiveDay ? 'bg-slate-50/90 text-slate-400' : (pos.prioritySplit ? 'bg-amber-50/25' : 'bg-white')} hover:bg-sky-50/40">
+                      <td class="border-r border-slate-300 px-3 py-2 text-center font-semibold">${idx + 1}</td>
+                      <td class="border-r border-slate-300 px-3 py-2">
+                        <div class="font-bold text-slate-900">${pos.name}</div>
+                        ${pos.prioritySplit ? `<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-semibold">Ưu tiên ca gãy 09:00–17:30</span>` : ''}
+                      </td>
+                      <td class="border-r border-slate-300 px-3 py-2">
+                        ${!isActiveDay ? `<span class="italic text-[11px]">Vị trí không hoạt động vào ${dayKey}</span>` : `
+                          <div class="flex flex-wrap gap-1.5">
+                            ${items.map((it, itemIdx) => {
+                              const st = getStaff(it.staffId);
+                              const meta = SHIFT_META[it.shift] || SHIFT_META.S;
+                              return `
+                                <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded border bg-white border-slate-300 shadow-2xs">
+                                  <span class="font-semibold text-slate-900">${st ? st.name : it.staffId}</span>
+                                  <span class="px-1.5 py-0.2 rounded border text-[10px] ${meta.badge}">${meta.label}</span>
+                                  ${!isLocked ? `
+                                    <button onclick="removePositionAssign('${dStr}','${pos.id}',${itemIdx})" class="text-rose-600 hover:text-rose-800 font-bold ml-0.5 no-print" title="Gỡ nhân sự">✕</button>
+                                  ` : ''}
+                                </div>
+                              `;
+                            }).join('')}
+                            ${items.length === 0 ? `<span class="text-slate-400 italic text-[11px]">Chưa phân công</span>` : ''}
+                          </div>
+                        `}
+                      </td>
+                      <td class="border-r border-slate-300 px-3 py-2 text-[11px] text-slate-600">
+                        ${items.map(it => it.note).filter(Boolean).join('; ') || '—'}
+                      </td>
+                      <td class="px-3 py-2 text-center no-print">
+                        ${(isActiveDay && !isLocked) ? `
+                          <button onclick="openAssignStaffModal('${dStr}','${pos.id}')" class="px-2.5 py-1 rounded bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold">
+                            + Phân công
+                          </button>
+                        ` : `<span class="text-[11px] text-slate-400">—</span>`}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- BOTTOM 2 PANELS: NGHỈ PHÉP & LỊCH HỌP KHOA -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 print-box">
+            <!-- Leave Panel -->
+            <div class="bg-white p-3 rounded-lg border border-slate-300 shadow-2xs">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-bold text-slate-900 text-xs uppercase">Danh sách nghỉ phép / Đi học ngày ${fmtVN(dStr)}</h3>
+                ${!isLocked ? `
+                  <button onclick="openAddDayLeaveModal('${dStr}')" class="px-2.5 py-1 rounded border border-teal-600 text-teal-800 hover:bg-teal-50 text-[11px] font-semibold no-print">
+                    + Thêm nghỉ phép
+                  </button>
+                ` : ''}
+              </div>
+              ${dayLeaves.length === 0 ? `<p class="text-xs text-slate-400 italic">Không có nhân sự nghỉ phép trong ngày này.</p>` : `
+                <ul class="divide-y divide-slate-200 text-xs">
+                  ${dayLeaves.map((lv, idx) => `
+                    <li class="py-1.5 flex items-center justify-between gap-2">
+                      <div>
+                        <span class="font-bold text-slate-900">${getStaff(lv.staffId)?.name || lv.staffId}</span>
+                        <span class="ml-1.5 px-1.5 py-0.2 rounded bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-semibold">${lv.type} (${lv.session})</span>
+                        <span class="text-slate-500 ml-1">${lv.note || ''}</span>
+                      </div>
+                      ${!isLocked ? `<button onclick="removeDayLeave('${dStr}',${idx})" class="text-rose-600 hover:underline text-[11px] no-print">Xóa</button>` : ''}
+                    </li>
+                  `).join('')}
+                </ul>
+              `}
+            </div>
+
+            <!-- Meeting Notes Panel -->
+            <div class="bg-white p-3 rounded-lg border border-slate-300 shadow-2xs">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-bold text-slate-900 text-xs uppercase">Lịch họp khoa & Lưu ý giao ban</h3>
+                ${!isLocked ? `
+                  <button onclick="saveDayHopText('${dStr}')" class="px-2.5 py-1 rounded bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold no-print">
+                    Lưu nội dung họp
+                  </button>
+                ` : ''}
+              </div>
+              <textarea id="day-hop-textarea" rows="3" ${isLocked ? 'readonly' : ''} placeholder="Nhập lịch họp khoa, giao ban chuyên môn, nhắc nhở ISO..."
+                class="w-full p-2 rounded border border-slate-300 text-xs text-slate-800 bg-slate-50/50 focus:outline-none focus:border-teal-600">${dayHop}</textarea>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleDayLock(dStr) {
+      db.locked[dStr] = !db.locked[dStr];
+      saveDb(`${db.locked[dStr] ? 'Chốt (locked)' : 'Mở chốt'} lịch ngày ${fmtVN(dStr)}`);
+      render();
+      toast(db.locked[dStr] ? `Đã chốt lịch ngày ${fmtVN(dStr)}` : `Đã mở khóa sửa ngày ${fmtVN(dStr)}`, 'success');
+    }
+
+    function openAssignStaffModal(dStr, posId) {
+      const pos = db.positions.find(p => p.id === posId);
+      openModal(`
+        <div class="px-4 py-3 bg-teal-800 text-white flex items-center justify-between">
+          <h3 class="font-bold text-sm">Phân công vị trí: ${pos.name} — Ngày ${fmtVN(dStr)}</h3>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="submitPositionAssign(event,'${dStr}','${posId}')" class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Chọn nhân sự (50 nhân sự Khoa XN):</label>
+            <select id="modal-assign-staff" class="w-full px-3 py-2 rounded border border-slate-300 bg-white">
+              ${db.staff.filter(s => s.active).map(s => `<option value="${s.id}">${s.name} (${s.role} — ${s.group})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Chọn ca làm việc:</label>
+            <select id="modal-assign-shift" class="w-full px-3 py-2 rounded border border-slate-300 bg-white">
+              <option value="S" ${!pos.prioritySplit ? 'selected' : ''}>Ca S — Buổi sáng (07:30 – 11:30)</option>
+              <option value="C">Ca C — Buổi chiều (13:30 – 17:30)</option>
+              <option value="X">Ca X — Hành chính tiêu chuẩn (07:30 – 16:30)</option>
+              <option value="GAY" ${pos.prioritySplit ? 'selected' : ''}>Ca Gãy — Tăng cường cao điểm (09:00 – 17:30)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Ghi chú nhiệm vụ / Hệ thống máy:</label>
+            <input type="text" id="modal-assign-note" placeholder="VD: Máy Cobas Pro, Đọc lam ngoại vi..." class="w-full px-3 py-1.5 rounded border border-slate-300" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-slate-300 bg-white">Hủy</button>
+            <button type="submit" class="px-3.5 py-1.5 rounded bg-teal-700 text-white font-semibold">Lưu phân công</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitPositionAssign(e, dStr, posId) {
+      e.preventDefault();
+      const staffId = document.getElementById('modal-assign-staff').value;
+      const shift = document.getElementById('modal-assign-shift').value;
+      const note = document.getElementById('modal-assign-note').value.trim();
+
+      if (!db.assign[dStr]) db.assign[dStr] = {};
+      if (!db.assign[dStr][posId]) db.assign[dStr][posId] = [];
+      db.assign[dStr][posId].push({ staffId, shift, note });
+
+      saveDb(`Phân công ${getStaff(staffId)?.name} vào ${posId} (${shift}) ngày ${fmtVN(dStr)}`);
+      closeModal();
+      render();
+      toast('Đã thêm phân công vị trí!', 'success');
+    }
+
+    function removePositionAssign(dStr, posId, idx) {
+      db.assign[dStr][posId].splice(idx, 1);
+      saveDb(`Gỡ phân công tại ${posId} ngày ${fmtVN(dStr)}`);
+      render();
+    }
+
+    function openEditDayDutyModal(dStr) {
+      const cur = db.duty[dStr] || { groupId: 'G01', d: 'Nhóm 1', r: 'NV01', g: 'NV11', hvtc: [], buTruc: [] };
+      openModal(`
+        <div class="px-4 py-3 bg-teal-800 text-white flex items-center justify-between">
+          <h3 class="font-bold text-sm">Chỉnh sửa kíp trực ngày ${fmtVN(dStr)}</h3>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="submitEditDayDuty(event,'${dStr}')" class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold mb-1">Nhóm trực chính (d):</label>
+            <select id="edit-duty-grp" class="w-full px-3 py-2 rounded border border-slate-300 bg-white">
+              ${db.groups.map(g => `<option value="${g.id}" ${cur.groupId === g.id ? 'selected' : ''}>${g.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold mb-1">Thường trú (r):</label>
+              <select id="edit-duty-r" class="w-full px-2.5 py-2 rounded border border-slate-300 bg-white">
+                ${db.staff.filter(s => s.role === 'Bác sĩ').map(s => `<option value="${s.id}" ${cur.r === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">Trực gác (g):</label>
+              <select id="edit-duty-g" class="w-full px-2.5 py-2 rounded border border-slate-300 bg-white">
+                ${db.staff.filter(s => s.role === 'KTV').map(s => `<option value="${s.id}" ${cur.g === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">HV Tăng cường cuối tuần (hvtc):</label>
+            <select id="edit-duty-hvtc" class="w-full px-3 py-2 rounded border border-slate-300 bg-white">
+              <option value="">-- Không có --</option>
+              ${db.staff.filter(s => s.role === 'Học viên').map(s => `<option value="${s.id}" ${(cur.hvtc || []).includes(s.id) ? 'selected' : ''}>${s.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-slate-300 bg-white">Hủy</button>
+            <button type="submit" class="px-3.5 py-1.5 rounded bg-teal-700 text-white font-semibold">Lưu kíp trực</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitEditDayDuty(e, dStr) {
+      e.preventDefault();
+      const groupId = document.getElementById('edit-duty-grp').value;
+      const grp = getGroup(groupId);
+      const r = document.getElementById('edit-duty-r').value;
+      const g = document.getElementById('edit-duty-g').value;
+      const hvId = document.getElementById('edit-duty-hvtc').value;
+      const prev = db.duty[dStr] || {};
+      db.duty[dStr] = {
+        ...prev,
+        groupId,
+        d: grp ? grp.name : '',
+        r,
+        g,
+        hvtc: hvId ? [hvId] : []
+      };
+      saveDb(`Cập nhật kíp trực ngày ${fmtVN(dStr)} (${grp?.name})`);
+      closeModal();
+      render();
+      toast('Đã cập nhật kíp trực!', 'success');
+    }
+
+    function openAddDayLeaveModal(dStr) {
+      openModal(`
+        <div class="px-4 py-3 bg-teal-800 text-white flex items-center justify-between">
+          <h3 class="font-bold text-sm">Thêm nghỉ phép / đi học ngày ${fmtVN(dStr)}</h3>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="submitDayLeave(event,'${dStr}')" class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold mb-1">Nhân sự:</label>
+            <select id="lv-staff-id" class="w-full px-3 py-2 rounded border border-slate-300 bg-white">
+              ${db.staff.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold mb-1">Loại nghỉ:</label>
+              <select id="lv-type" class="w-full px-2.5 py-2 rounded border border-slate-300 bg-white">
+                <option value="Nghỉ phép năm">Nghỉ phép năm</option>
+                <option value="Đi học chuyên khoa">Đi học chuyên khoa</option>
+                <option value="Nghỉ bù trực">Nghỉ bù trực</option>
+                <option value="Nghỉ ốm / Việc riêng">Nghỉ ốm / Việc riêng</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">Buổi nghỉ:</label>
+              <select id="lv-sess" class="w-full px-2.5 py-2 rounded border border-slate-300 bg-white">
+                <option value="Cả ngày">Cả ngày</option>
+                <option value="Buổi sáng">Buổi sáng</option>
+                <option value="Buổi chiều">Buổi chiều</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Ghi chú:</label>
+            <input type="text" id="lv-note" class="w-full px-3 py-1.5 rounded border border-slate-300" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-slate-300 bg-white">Hủy</button>
+            <button type="submit" class="px-3.5 py-1.5 rounded bg-teal-700 text-white font-semibold">Lưu nghỉ phép</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitDayLeave(e, dStr) {
+      e.preventDefault();
+      if (!db.leave[dStr]) db.leave[dStr] = [];
+      db.leave[dStr].push({
+        staffId: document.getElementById('lv-staff-id').value,
+        type: document.getElementById('lv-type').value,
+        session: document.getElementById('lv-sess').value,
+        note: document.getElementById('lv-note').value.trim()
+      });
+      saveDb(`Thêm nghỉ phép ngày ${fmtVN(dStr)}`);
+      closeModal();
+      render();
+      toast('Đã lưu danh sách nghỉ phép!', 'success');
+    }
+
+    function removeDayLeave(dStr, idx) {
+      db.leave[dStr].splice(idx, 1);
+      saveDb(`Xóa mục nghỉ phép ngày ${fmtVN(dStr)}`);
+      render();
+    }
+
+    function saveDayHopText(dStr) {
+      db.hopText[dStr] = document.getElementById('day-hop-textarea').value.trim();
+      saveDb(`Cập nhật nội dung họp khoa ngày ${fmtVN(dStr)}`);
+      toast('Đã lưu lịch họp khoa!', 'success');
+    }
+
+    /*************************************************************************
+     * 9. TAB 2: VÒNG TUA 12 NHÓM & CHẠY LỊCH TRỰC TỰ ĐỘNG + DIFF REPORT
+     *************************************************************************/
+    function detectNextGroupFromPrevDay(startDateStr) {
+      const prevDate = addDays(startDateStr, -1);
+      const prevDuty = db.duty[prevDate];
+      if (!prevDuty || !prevDuty.groupId) return db.groups[0].id;
+      const idx = db.groups.findIndex(g => g.id === prevDuty.groupId);
+      if (idx === -1) return db.groups[0].id;
+      return db.groups[(idx + 1) % db.groups.length].id;
+    }
+
+    function previewRunRotation() {
+      const start = ui.rotStartDate;
+      const end = ui.rotEndDate;
+      if (start > end) {
+        toast('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc!', 'warning');
+        return;
+      }
+
+      let grpIdx = db.groups.findIndex(g => g.id === ui.rotStartGroupId);
+      if (grpIdx === -1) grpIdx = 0;
+
+      const diffs = [];
+      let cur = start;
+      while (cur <= end) {
+        const expectedGrp = db.groups[grpIdx % db.groups.length];
+        const existing = db.duty[cur];
+        const isLocked = Boolean(db.locked[cur]);
+
+        if (isLocked) {
+          diffs.push({
+            date: cur,
+            locked: true,
+            oldGroup: existing?.d || '—',
+            newGroup: existing?.d || '—',
+            status: 'Giữ nguyên (Đã chốt locked)'
+          });
+        } else {
+          const oldName = existing?.d || '(Trống)';
+          diffs.push({
+            date: cur,
+            locked: false,
+            oldGroup: oldName,
+            newGroup: expectedGrp.name,
+            newGroupId: expectedGrp.id,
+            status: oldName !== expectedGrp.name ? 'Thay đổi nhóm trực' : 'Khớp vòng tua'
+          });
+        }
+
+        grpIdx++;
+        cur = addDays(cur, 1);
+      }
+
+      ui.pendingDiff = diffs;
+      render();
+      toast(`Đã chạy thử vòng tua từ ${fmtVN(start)} đến ${fmtVN(end)}. Kiểm tra báo cáo sai khác bên dưới!`, 'info');
+    }
+
+    function applyPendingRotation() {
+      if (!ui.pendingDiff) return;
+      let changed = 0;
+      const rPool = ['NV01', 'NV02', 'NV04', 'NV06', 'NV08', 'NV10'];
+      const gPool = ['NV11', 'NV15', 'NV18', 'NV22', 'NV25', 'NV29', 'NV33'];
+
+      ui.pendingDiff.forEach((row, idx) => {
+        if (!row.locked) {
+          const prev = db.duty[row.date] || {};
+          db.duty[row.date] = {
+            ...prev,
+            groupId: row.newGroupId,
+            d: row.newGroup,
+            r: prev.r || rPool[idx % rPool.length],
+            g: prev.g || gPool[idx % gPool.length],
+            hvtc: prev.hvtc || [],
+            buTruc: prev.buTruc || []
+          };
+          if (row.oldGroup !== row.newGroup) changed++;
+        }
+      });
+
+      const rangeText = `${fmtVN(ui.rotStartDate)} → ${fmtVN(ui.rotEndDate)}`;
+      ui.pendingDiff = null;
+      saveDb(`Áp dụng chạy vòng tua 12 nhóm (${rangeText}, cập nhật ${changed} ngày)`);
+      render();
+      toast(`Đã áp dụng lịch trực mới (${changed} ngày thay đổi, giữ nguyên 100% ngày đã chốt)!`, 'success');
+    }
+
+    function renderTab2() {
+      const prevDate = addDays(ui.rotStartDate, -1);
+      const prevDuty = db.duty[prevDate];
+      const suggestedGrpId = detectNextGroupFromPrevDay(ui.rotStartDate);
+      const suggestedGrp = getGroup(suggestedGrpId);
+
+      // Cross-month continuity preview: Dec 29, 2026 -> Jan 03, 2027
+      const bridgeDates = ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
+
+      return `
+        <div class="space-y-3">
+          <!-- 12 GROUPS DIAGRAM -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div>
+                <h2 class="font-bold text-slate-900 text-xs uppercase">Sơ đồ vòng tua 12 nhóm trực Khoa Xét nghiệm</h2>
+                <p class="text-[11px] text-slate-500">Chu kỳ xoay vòng khép kín 12 ngày, tự động nối tiếp từ ngày cuối tháng trước sang ngày 01 tháng sau</p>
+              </div>
+              <span class="px-2.5 py-1 rounded bg-teal-50 border border-teal-200 text-teal-900 text-xs font-semibold">
+                Nối tháng 12/2026 → 01/2027: 31/12 (${db.duty['2026-12-31']?.d || '—'}) → 01/01 (${db.duty['2027-01-01']?.d || '—'})
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+              ${db.groups.map((g, i) => {
+                const members = db.staff.filter(s => s.group === g.name);
+                return `
+                  <div class="p-2.5 rounded-md border border-slate-300 bg-sky-50/40 flex flex-col justify-between">
+                    <div>
+                      <div class="flex items-center justify-between border-b border-slate-200 pb-1 mb-1">
+                        <span class="font-bold text-teal-900 text-xs">${i + 1}. ${g.name}</span>
+                        <span class="text-[10px] px-1.5 rounded bg-white border border-slate-300 text-slate-600">${members.length} NV</span>
+                      </div>
+                      <ul class="text-[11px] text-slate-700 space-y-0.5">
+                        ${members.map(m => `<li class="truncate">• ${m.name}</li>`).join('')}
+                      </ul>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Cross-month bridge strip -->
+            <div class="mt-3 pt-2.5 border-t border-slate-200">
+              <div class="text-[11px] font-bold text-slate-700 mb-1.5">Kiểm tra nối vòng tua qua giao thừa tháng 12/2026 → Tháng 01/2027:</div>
+              <div class="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
+                ${bridgeDates.map(d => {
+                  const it = db.duty[d];
+                  const isJan1 = d === '2027-01-01';
+                  return `
+                    <div class="px-2.5 py-1.5 rounded border text-xs ${isJan1 ? 'bg-teal-50 border-teal-400' : 'bg-slate-50 border-slate-300'}">
+                      <div class="text-[10px] text-slate-500">${DAY_NAMES[getDayKey(d)]} • ${fmtVN(d)}</div>
+                      <div class="font-bold text-slate-900">${it?.d || '—'}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- RUN ROTATION CONTROLS -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs space-y-3">
+            <h3 class="font-bold text-slate-900 text-xs uppercase">Chạy lịch trực tự động (Bảo toàn ngày đã chốt locked)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Từ ngày bắt đầu:</label>
+                <input type="date" value="${ui.rotStartDate}" onchange="ui.rotStartDate=this.value; ui.rotStartGroupId=detectNextGroupFromPrevDay(this.value); ui.pendingDiff=null; render();"
+                  class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Đến ngày kết thúc:</label>
+                <input type="date" value="${ui.rotEndDate}" onchange="ui.rotEndDate=this.value; ui.pendingDiff=null; render();"
+                  class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Nhóm khởi đầu (Gợi ý nối tiếp ${prevDuty?.d || '—'}: <strong>${suggestedGrp?.name}</strong>):
+                </label>
+                <select onchange="ui.rotStartGroupId=this.value; ui.pendingDiff=null; render();" class="w-full px-3 py-1.5 rounded border border-slate-300 bg-white text-xs">
+                  ${db.groups.map(g => `<option value="${g.id}" ${ui.rotStartGroupId === g.id ? 'selected' : ''}>${g.name}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <button onclick="previewRunRotation()" class="w-full px-4 py-2 rounded bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-2xs">
+                  ▶ Chạy lịch trực
+                </button>
+              </div>
+            </div>
+
+            <!-- DIFF REPORT TABLE -->
+            ${ui.pendingDiff ? `
+              <div class="border border-amber-300 rounded-lg overflow-hidden bg-amber-50/40">
+                <div class="px-3.5 py-2.5 bg-amber-100 border-b border-amber-300 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="font-bold text-amber-950 text-xs">BÁO CÁO SAI KHÁC (DIFF) TRƯỚC KHI ÁP DỤNG</span>
+                    <span class="ml-2 text-xs text-amber-900">
+                      (${ui.pendingDiff.filter(x => !x.locked && x.oldGroup !== x.newGroup).length} ngày thay đổi • ${ui.pendingDiff.filter(x => x.locked).length} ngày đã chốt được giữ nguyên)
+                    </span>
+                  </div>
+                  <div class="flex gap-2">
+                    <button onclick="ui.pendingDiff=null; render();" class="px-3 py-1 rounded border border-slate-400 bg-white text-xs font-medium">Hủy bỏ</button>
+                    <button onclick="applyPendingRotation()" class="px-3.5 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-2xs">
+                      ✓ Áp dụng thay đổi
+                    </button>
+                  </div>
+                </div>
+                <div class="max-h-72 overflow-y-auto bg-white">
+                  <table class="w-full border-collapse med-table text-xs">
+                    <thead>
+                      <tr class="bg-slate-100 text-left">
+                        <th class="border-r border-slate-300 px-3 py-1.5">Ngày</th>
+                        <th class="border-r border-slate-300 px-3 py-1.5">Thứ</th>
+                        <th class="border-r border-slate-300 px-3 py-1.5">Nhóm hiện tại</th>
+                        <th class="border-r border-slate-300 px-3 py-1.5">Nhóm sau chạy tua</th>
+                        <th class="px-3 py-1.5">Trạng thái xử lý</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                      ${ui.pendingDiff.map(row => `
+                        <tr class="${row.locked ? 'bg-emerald-50/40' : (row.oldGroup !== row.newGroup ? 'bg-amber-50/60' : '')}">
+                          <td class="border-r border-slate-300 px-3 py-1.5 font-semibold">${fmtVN(row.date)}</td>
+                          <td class="border-r border-slate-300 px-3 py-1.5">${getDayKey(row.date)}</td>
+                          <td class="border-r border-slate-300 px-3 py-1.5 text-slate-600">${row.oldGroup}</td>
+                          <td class="border-r border-slate-300 px-3 py-1.5 font-bold text-teal-900">${row.newGroup}</td>
+                          <td class="px-3 py-1.5">
+                            ${row.locked
+                              ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">🔒 ${row.status}</span>`
+                              : (row.oldGroup !== row.newGroup
+                                  ? `<span class="px-2 py-0.5 rounded bg-amber-200 text-amber-950 text-[10px] font-bold">↻ ${row.status}</span>`
+                                  : `<span class="text-slate-500 text-[11px]">${row.status}</span>`)
+                            }
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 10. TAB 3: RA TRỰC & THEO DÕI HỌC VIÊN (HV)
+     *************************************************************************/
+    function confirmStaffPostShiftRule(staffId, rule) {
+      const st = getStaff(staffId);
+      if (!st) return;
+      st.postShiftRule = rule;
+      saveDb(`Xác nhận quy tắc ra trực cho ${st.name}: ${rule === 'full_day' ? 'Nghỉ cả ngày' : 'Làm sáng, nghỉ chiều'}`);
+      render();
+      toast(`Đã cập nhật quy tắc ra trực cho ${st.name}!`, 'success');
+    }
+
+    function approveHvCompOff(compDate, staffId) {
+      const dayDuty = db.duty[compDate];
+      if (!dayDuty || !dayDuty.buTruc) return;
+      const item = dayDuty.buTruc.find(b => b.staffId === staffId);
+      if (item) {
+        item.approved = true;
+        saveDb(`Duyệt nghỉ bù ngày ${fmtVN(compDate)} cho ${getStaff(staffId)?.name}`);
+        render();
+        toast('Đã duyệt lịch nghỉ bù cho Học viên!', 'success');
+      }
+    }
+
+    function renderTab3() {
+      const ps = getPostShiftClassification(ui.selectedDate);
+
+      // Build cross-month HV tracking list across entire dataset
+      const hvStaff = db.staff.filter(s => s.role === 'Học viên');
+      const hvRecords = [];
+      Object.entries(db.duty).sort(([a], [b]) => a.localeCompare(b)).forEach(([dStr, info]) => {
+        (info.hvtc || []).forEach(hvId => {
+          // Find linked buTruc anywhere in db.duty
+          let linkedComp = null;
+          Object.entries(db.duty).forEach(([cDate, cInfo]) => {
+            const found = (cInfo.buTruc || []).find(b => b.staffId === hvId && b.fromDutyDate === dStr);
+            if (found) linkedComp = { compDate: cDate, ...found };
+          });
+          hvRecords.push({
+            hvId,
+            dutyDate: dStr,
+            compDate: linkedComp ? linkedComp.compDate : addDays(dStr, getDayKey(dStr) === 'T7' ? 2 : 1),
+            session: linkedComp ? linkedComp.session : 'Cả ngày',
+            approved: linkedComp ? linkedComp.approved : false
+          });
+        });
+      });
+
+      const filteredHvRecords = hvRecords.filter(r => {
+        if (ui.hvMonthFilter === 'all') return true;
+        return r.dutyDate.startsWith(ui.hvMonthFilter) || r.compDate.startsWith(ui.hvMonthFilter);
+      });
+
+      return `
+        <div class="space-y-3">
+          <!-- PART A: RA TRỰC NGÀY HÔM TRƯỚC -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="font-bold text-slate-900 text-xs uppercase">Phân loại Ra trực ngày ${fmtVN(ui.selectedDate)} (Từ kíp trực ${ps.prevDuty?.d || '—'} ngày ${fmtVN(ps.prevDate)})</h2>
+                <p class="text-[11px] text-slate-500">Tự động tách 3 nhóm đối tượng sau phiên trực 24/24 ngày hôm trước</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs text-slate-600">Ngày xem:</span>
+                <input type="date" value="${ui.selectedDate}" onchange="ui.selectedDate=this.value; render();" class="px-2.5 py-1 rounded border border-slate-300 text-xs" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <!-- Group 1: Nghỉ cả ngày -->
+              <div class="p-3 rounded-lg border border-rose-200 bg-rose-50/40">
+                <div class="font-bold text-rose-900 text-xs mb-2 flex items-center justify-between">
+                  <span>1. Nghỉ cả ngày (BS & KTV biên chế)</span>
+                  <span class="px-2 py-0.5 rounded-full bg-rose-200 text-rose-950 text-[10px]">${ps.fullDayRest.length} người</span>
+                </div>
+                ${ps.fullDayRest.length === 0 ? `<p class="text-xs text-slate-400 italic">Không có nhân sự</p>` : `
+                  <ul class="space-y-1 text-xs text-slate-800">
+                    ${ps.fullDayRest.map(s => `<li class="px-2 py-1 rounded bg-white border border-rose-200 font-medium">• ${s.name} <span class="text-[10px] text-slate-500">(${s.role})</span></li>`).join('')}
+                  </ul>
+                `}
+              </div>
+
+              <!-- Group 2: Làm sáng, nghỉ chiều -->
+              <div class="p-3 rounded-lg border border-sky-200 bg-sky-50/40">
+                <div class="font-bold text-sky-900 text-xs mb-2 flex items-center justify-between">
+                  <span>2. Làm sáng, nghỉ chiều (Học viên)</span>
+                  <span class="px-2 py-0.5 rounded-full bg-sky-200 text-sky-950 text-[10px]">${ps.morningOnlyWork.length} người</span>
+                </div>
+                ${ps.morningOnlyWork.length === 0 ? `<p class="text-xs text-slate-400 italic">Không có học viên</p>` : `
+                  <ul class="space-y-1 text-xs text-slate-800">
+                    ${ps.morningOnlyWork.map(s => `<li class="px-2 py-1 rounded bg-white border border-sky-200 font-medium">• ${s.name} <span class="text-[10px] text-sky-700">(Làm Sáng 07:30–11:30)</span></li>`).join('')}
+                  </ul>
+                `}
+              </div>
+
+              <!-- Group 3: Cần xác nhận -->
+              <div class="p-3 rounded-lg border border-amber-300 bg-amber-50/50">
+                <div class="font-bold text-amber-950 text-xs mb-2 flex items-center justify-between">
+                  <span>3. Cần xác nhận quy tắc ra trực</span>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 text-[10px]">${ps.needConfirm.length} người</span>
+                </div>
+                ${ps.needConfirm.length === 0 ? `<p class="text-xs text-emerald-700 font-medium">✓ Tất cả thành viên kíp trực đã xác nhận quy tắc.</p>` : `
+                  <ul class="space-y-2 text-xs">
+                    ${ps.needConfirm.map(s => `
+                      <li class="p-2 rounded bg-white border border-amber-300 space-y-1.5">
+                        <div class="font-bold text-slate-900">${s.name}</div>
+                        <div class="flex gap-1.5">
+                          <button onclick="confirmStaffPostShiftRule('${s.id}','full_day')" class="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-semibold">Nghỉ cả ngày</button>
+                          <button onclick="confirmStaffPostShiftRule('${s.id}','morning_only')" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-semibold">Làm sáng, nghỉ chiều</button>
+                        </div>
+                      </li>
+                    `).join('')}
+                  </ul>
+                `}
+              </div>
+            </div>
+          </div>
+
+          <!-- PART B: THEO DÕI HỌC VIÊN TRỰC CUỐI TUẦN & NGHỈ BÙ XUYÊN THÁNG -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-bold text-slate-900 text-xs uppercase">Theo dõi Học viên (HV) trực cuối tuần & Nghỉ bù xuyên tháng</h2>
+                <p class="text-[11px] text-slate-500">Thống kê số buổi trực cuối tuần (hvtc) và lịch nghỉ bù nối tiếp qua 2 tháng (VD: trực cuối tháng 12 → nghỉ bù đầu tháng 01)</p>
+              </div>
+              <select onchange="ui.hvMonthFilter=this.value; render();" class="px-3 py-1.5 rounded border border-slate-300 bg-white text-xs font-semibold">
+                <option value="all" ${ui.hvMonthFilter === 'all' ? 'selected' : ''}>Tất cả các tháng (11/2026 – 01/2027)</option>
+                <option value="2026-11" ${ui.hvMonthFilter === '2026-11' ? 'selected' : ''}>Tháng 11/2026</option>
+                <option value="2026-12" ${ui.hvMonthFilter === '2026-12' ? 'selected' : ''}>Tháng 12/2026 (Bao gồm nghỉ bù sang 01/2027)</option>
+                <option value="2027-01" ${ui.hvMonthFilter === '2027-01' ? 'selected' : ''}>Tháng 01/2027 (Bao gồm ca trực từ 12/2026)</option>
+              </select>
+            </div>
+
+            <!-- HV Summary Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+              ${hvStaff.map(h => {
+                const count = hvRecords.filter(r => r.hvId === h.id).length;
+                return `
+                  <div class="p-2 rounded border border-slate-200 bg-slate-50 text-center">
+                    <div class="font-bold text-slate-900 text-[11px] truncate" title="${h.name}">${h.name.replace('HV. ', '')}</div>
+                    <div class="text-sm font-bold text-teal-700 mt-0.5">${count} buổi</div>
+                    <div class="text-[10px] text-slate-500">trực cuối tuần</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Cross-month Comp-off Table -->
+            <div class="overflow-x-auto border border-slate-300 rounded-md">
+              <table class="w-full border-collapse med-table text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-left">
+                    <th class="border-r border-slate-300 px-3 py-2">Học viên</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Ngày trực cuối tuần (hvtc)</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Ngày nghỉ bù (buTruc)</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Hình thức nghỉ</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Phạm vi tháng</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Trạng thái</th>
+                    <th class="px-3 py-2 text-center">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${filteredHvRecords.map(r => {
+                    const mDuty = r.dutyDate.slice(0, 7);
+                    const mComp = r.compDate.slice(0, 7);
+                    const cross = mDuty !== mComp;
+                    return `
+                      <tr class="${cross ? 'bg-purple-50/50' : 'bg-white'} hover:bg-slate-50">
+                        <td class="border-r border-slate-300 px-3 py-2 font-bold text-slate-900">${getStaff(r.hvId)?.name || r.hvId}</td>
+                        <td class="border-r border-slate-300 px-3 py-2 font-semibold text-teal-800">${fmtVN(r.dutyDate)} (${getDayKey(r.dutyDate)})</td>
+                        <td class="border-r border-slate-300 px-3 py-2 font-semibold text-indigo-800">${fmtVN(r.compDate)} (${getDayKey(r.compDate)})</td>
+                        <td class="border-r border-slate-300 px-3 py-2">${r.session}</td>
+                        <td class="border-r border-slate-300 px-3 py-2">
+                          ${cross
+                            ? `<span class="px-2 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-bold">Xuyên tháng (${mDuty} → ${mComp})</span>`
+                            : `<span class="text-slate-500">Cùng tháng ${mDuty}</span>`
+                          }
+                        </td>
+                        <td class="border-r border-slate-300 px-3 py-2">
+                          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.approved ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                            ${r.approved ? '✓ Đã duyệt' : '⏳ Dự kiến'}
+                          </span>
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                          ${!r.approved ? `
+                            <button onclick="approveHvCompOff('${r.compDate}','${r.hvId}')" class="px-2.5 py-1 rounded bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold">
+                              Duyệt nghỉ bù
+                            </button>
+                          ` : `<span class="text-[11px] text-slate-400">Đã chốt</span>`}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 11. TAB 4: TUA DI TRUYỀN – SHPT (THỨ BẢY & NGÀY LỄ)
+     *************************************************************************/
+    function renderTab4() {
+      const genDates = Object.keys(db.geneticsRoster.schedule).sort();
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <!-- Saturday & Holiday Genetics Rotation -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-bold text-slate-900 text-xs uppercase">Lịch Tua Di truyền – SHPT (Thứ Bảy & Ngày lễ)</h2>
+                <p class="text-[11px] text-slate-500">Vòng xoay riêng của đơn nguyên Di truyền & Sinh học phân tử</p>
+              </div>
+              <button onclick="openAddGeneticsModal()" class="px-2.5 py-1.5 rounded bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">
+                + Xếp tua SHPT
+              </button>
+            </div>
+
+            <div class="border border-slate-300 rounded-md overflow-hidden">
+              <table class="w-full border-collapse med-table text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-left">
+                    <th class="border-r border-slate-300 px-3 py-2">Ngày trực SHPT</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Loại ngày</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Nhân sự phụ trách</th>
+                    <th class="px-3 py-2 text-center">Đổi người</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${genDates.map(d => {
+                    const stId = db.geneticsRoster.schedule[d];
+                    const hol = db.holidays.find(h => h.date === d);
+                    return `
+                      <tr class="${hol ? 'bg-rose-50/50' : 'bg-white'} hover:bg-slate-50">
+                        <td class="border-r border-slate-300 px-3 py-2 font-bold">${fmtVN(d)} (${getDayKey(d)})</td>
+                        <td class="border-r border-slate-300 px-3 py-2">
+                          ${hol ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">★ ${hol.name}</span>` : `<span class="text-sky-800 font-medium">Thứ Bảy hàng tuần</span>`}
+                        </td>
+                        <td class="border-r border-slate-300 px-3 py-2 font-semibold text-slate-900">${getStaff(stId)?.name || stId}</td>
+                        <td class="px-3 py-2 text-center">
+                          <select onchange="db.geneticsRoster.schedule['${d}']=this.value; saveDb('Đổi nhân sự tua SHPT ngày ${fmtVN(d)}'); render();"
+                            class="px-2 py-1 rounded border border-slate-300 bg-white text-[11px]">
+                            ${db.geneticsRoster.staffPool.map(sid => `<option value="${sid}" ${sid === stId ? 'selected' : ''}>${getStaff(sid)?.name}</option>`).join('')}
+                          </select>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Vietnam Holidays Manager -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-bold text-slate-900 text-xs uppercase">Danh sách Ngày lễ chuẩn Việt Nam</h2>
+                <p class="text-[11px] text-slate-500">Cấu hình ngày lễ để tự động áp dụng chế độ trực lễ & tua SHPT lễ</p>
+              </div>
+              <button onclick="openAddHolidayModal()" class="px-2.5 py-1.5 rounded bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold">
+                + Thêm ngày lễ
+              </button>
+            </div>
+
+            <div class="border border-slate-300 rounded-md overflow-hidden">
+              <table class="w-full border-collapse med-table text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-left">
+                    <th class="border-r border-slate-300 px-3 py-2">Ngày dương lịch</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Tên ngày lễ</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Ghi chú chế độ</th>
+                    <th class="px-3 py-2 text-center">Xóa</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${db.holidays.map(h => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="border-r border-slate-300 px-3 py-2 font-bold text-rose-700">${fmtVN(h.date)}</td>
+                      <td class="border-r border-slate-300 px-3 py-2 font-semibold text-slate-900">${h.name}</td>
+                      <td class="border-r border-slate-300 px-3 py-2 text-slate-600">${h.note}</td>
+                      <td class="px-3 py-2 text-center">
+                        <button onclick="deleteHoliday('${h.id}')" class="px-2 py-0.5 rounded border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px]">Xóa</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddGeneticsModal() {
+      openModal(`
+        <div class="px-4 py-3 bg-teal-800 text-white flex items-center justify-between">
+          <h3 class="font-bold text-sm">Thêm ngày trực Tua Di truyền – SHPT</h3>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="submitAddGenetics(event)" class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold mb-1">Ngày trực (Thứ 7 hoặc Ngày lễ):</label>
+            <input type="date" id="gen-date" value="2027-02-06" required class="w-full px-3 py-2 rounded border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Nhân sự đơn nguyên Di truyền – SHPT:</label>
+            <select id="gen-staff" class="w-full px-3 py-2 rounded border border-slate-300 bg-white">
+              ${db.geneticsRoster.staffPool.map(sid => `<option value="${sid}">${getStaff(sid)?.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-slate-300 bg-white">Hủy</button>
+            <button type="submit" class="px-3.5 py-1.5 rounded bg-teal-700 text-white font-semibold">Lưu lịch SHPT</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitAddGenetics(e) {
+      e.preventDefault();
+      const d = document.getElementById('gen-date').value;
+      const sid = document.getElementById('gen-staff').value;
+      db.geneticsRoster.schedule[d] = sid;
+      saveDb(`Xếp tua Di truyền SHPT ngày ${fmtVN(d)} cho ${getStaff(sid)?.name}`);
+      closeModal();
+      render();
+      toast('Đã thêm tua Di truyền – SHPT!', 'success');
+    }
+
+    function openAddHolidayModal() {
+      openModal(`
+        <div class="px-4 py-3 bg-sky-800 text-white flex items-center justify-between">
+          <h3 class="font-bold text-sm">Thêm ngày lễ mới</h3>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="submitAddHoliday(event)" class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold mb-1">Ngày dương lịch:</label>
+            <input type="date" id="hol-date" required class="w-full px-3 py-2 rounded border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Tên ngày lễ:</label>
+            <input type="text" id="hol-name" required placeholder="VD: Nghỉ bù Tết Dương lịch" class="w-full px-3 py-2 rounded border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Ghi chú chế độ trực:</label>
+            <input type="text" id="hol-note" value="Trực lễ 24/24" class="w-full px-3 py-2 rounded border border-slate-300" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-slate-300 bg-white">Hủy</button>
+            <button type="submit" class="px-3.5 py-1.5 rounded bg-sky-700 text-white font-semibold">Thêm ngày lễ</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitAddHoliday(e) {
+      e.preventDefault();
+      const date = document.getElementById('hol-date').value;
+      const name = document.getElementById('hol-name').value.trim();
+      const note = document.getElementById('hol-note').value.trim();
+      db.holidays.push({ id: 'H' + Date.now(), date, name, note });
+      db.holidays.sort((a, b) => a.date.localeCompare(b.date));
+      saveDb(`Thêm ngày lễ "${name}" (${fmtVN(date)})`);
+      closeModal();
+      render();
+      toast('Đã thêm ngày lễ!', 'success');
+    }
+
+    function deleteHoliday(id) {
+      db.holidays = db.holidays.filter(h => h.id !== id);
+      saveDb('Xóa ngày lễ khỏi danh mục');
+      render();
+    }
+
+    /*************************************************************************
+     * 12. TAB 5: VỊ TRÍ & CẢNH BÁO CA GÃY (09:00–17:30)
+     *************************************************************************/
+    function movePosOrder(posId, delta) {
+      const sorted = [...db.positions].sort((a, b) => a.order - b.order);
+      const idx = sorted.findIndex(p => p.id === posId);
+      const target = idx + delta;
+      if (target < 0 || target >= sorted.length) return;
+      const tmp = sorted[idx].order;
+      sorted[idx].order = sorted[target].order;
+      sorted[target].order = tmp;
+      db.positions = sorted;
+      saveDb(`Đổi thứ tự hiển thị vị trí "${sorted[target].name}"`);
+      render();
+    }
+
+    function togglePosDay(posId, dayKey) {
+      const pos = db.positions.find(p => p.id === posId);
+      if (!pos) return;
+      if (pos.activeDays.includes(dayKey)) {
+        pos.activeDays = pos.activeDays.filter(d => d !== dayKey);
+      } else {
+        pos.activeDays = DAY_KEYS.filter(d => pos.activeDays.includes(d) || d === dayKey);
+      }
+      saveDb(`Cập nhật ngày hoạt động vị trí "${pos.name}"`);
+      render();
+    }
+
+    function togglePosPriority(posId) {
+      const pos = db.positions.find(p => p.id === posId);
+      if (!pos) return;
+      pos.prioritySplit = !pos.prioritySplit;
+      saveDb(`${pos.prioritySplit ? 'Bật' : 'Tắt'} ưu tiên ca gãy 09:00–17:30 cho "${pos.name}"`);
+      render();
+    }
+
+    function renamePosition(posId, newName) {
+      const pos = db.positions.find(p => p.id === posId);
+      if (!pos || !newName.trim()) return;
+      pos.name = newName.trim();
+      saveDb(`Đổi tên vị trí thành "${pos.name}"`);
+      toast('Đã cập nhật tên vị trí!', 'success');
+    }
+
+    function renderTab5() {
+      const sortedPositions = [...db.positions].sort((a, b) => a.order - b.order);
+      // Scan all dates in db.assign for any split-shift / overlap conflicts
+      const allWarnings = [];
+      Object.keys(db.assign).sort().forEach(dStr => {
+        detectConflictsForDate(dStr).forEach(w => allWarnings.push({ date: dStr, ...w }));
+      });
+
+      return `
+        <div class="space-y-3">
+          <!-- AUTO SPLIT-SHIFT & OVERLAP AUDIT PANEL -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div>
+                <h2 class="font-bold text-slate-900 text-xs uppercase">Bảng cảnh báo tự động bắt lỗi Ca gãy (09:00–17:30) & Trùng giờ</h2>
+                <p class="text-[11px] text-slate-500">Tự động phát hiện nhân sự làm ca gãy 09:00–17:30 bị trùng với Ca S (07:30–11:30), Ca C (13:30–17:30), Ca X (07:30–16:30) hoặc đang trực/ra trực</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold ${allWarnings.length > 0 ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-100 text-emerald-800'}">
+                ${allWarnings.length} cảnh báo đang tồn tại
+              </span>
+            </div>
+
+            ${allWarnings.length === 0 ? `<p class="text-xs text-emerald-700 font-medium">✓ Toàn bộ phân công ca gãy 09:00–17:30 và các ca S/C/X hiện không có xung đột.</p>` : `
+              <div class="overflow-x-auto border border-rose-200 rounded-md">
+                <table class="w-full border-collapse med-table text-xs">
+                  <thead>
+                    <tr class="bg-rose-50 text-rose-950 text-left">
+                      <th class="border-r border-rose-200 px-3 py-1.5">Ngày</th>
+                      <th class="border-r border-rose-200 px-3 py-1.5">Nhân sự</th>
+                      <th class="border-r border-rose-200 px-3 py-1.5">Vị trí liên quan</th>
+                      <th class="border-r border-rose-200 px-3 py-1.5">Chi tiết xung đột</th>
+                      <th class="px-3 py-1.5 text-center">Xử lý</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-rose-100">
+                    ${allWarnings.map(w => `
+                      <tr>
+                        <td class="border-r border-rose-200 px-3 py-1.5 font-bold">${fmtVN(w.date)}</td>
+                        <td class="border-r border-rose-200 px-3 py-1.5 font-semibold text-slate-900">${w.staffName}</td>
+                        <td class="border-r border-rose-200 px-3 py-1.5 text-teal-900 font-medium">${w.posName}</td>
+                        <td class="border-r border-rose-200 px-3 py-1.5 text-rose-800">${w.detail}</td>
+                        <td class="px-3 py-1.5 text-center">
+                          <button onclick="ui.selectedDate='${w.date}'; ui.activeTab='tab1'; render();" class="px-2.5 py-0.5 rounded bg-rose-700 text-white text-[11px] font-semibold">
+                            Mở ngày này
+                          </button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+
+          <!-- POSITIONS CONFIGURATION TABLE -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs">
+            <div class="mb-2.5">
+              <h2 class="font-bold text-slate-900 text-xs uppercase">Cấu hình danh mục Vị trí chuyên môn & Ngày hoạt động (T2–CN)</h2>
+              <p class="text-[11px] text-slate-500">Sửa trực tiếp tên vị trí, sắp xếp thứ tự hiển thị, tích chọn ngày hoạt động trong tuần và đánh dấu vị trí ưu tiên ca gãy (09:00–17:30)</p>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-300 rounded-md">
+              <table class="w-full border-collapse med-table text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-left">
+                    <th class="border-r border-slate-300 px-3 py-2 w-20 text-center">Thứ tự</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Tên vị trí chuyên môn (Sửa trực tiếp)</th>
+                    <th class="border-r border-slate-300 px-3 py-2 text-center">Ưu tiên Ca gãy (09:00–17:30)</th>
+                    <th class="px-3 py-2 text-center">Ngày hoạt động trong tuần (T2 – CN)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${sortedPositions.map((pos, idx) => `
+                    <tr class="${pos.prioritySplit ? 'bg-amber-50/40' : 'bg-white'} hover:bg-slate-50">
+                      <td class="border-r border-slate-300 px-2 py-2 text-center">
+                        <div class="inline-flex items-center gap-1">
+                          <span class="font-bold w-5">${idx + 1}</span>
+                          <button onclick="movePosOrder('${pos.id}',-1)" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-30">↑</button>
+                          <button onclick="movePosOrder('${pos.id}',1)" ${idx === sortedPositions.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-30">↓</button>
+                        </div>
+                      </td>
+                      <td class="border-r border-slate-300 px-3 py-2">
+                        <input type="text" value="${pos.name}" onchange="renamePosition('${pos.id}', this.value)"
+                          class="w-full px-2 py-1 rounded border border-transparent hover:border-slate-300 focus:border-teal-600 focus:bg-white bg-transparent font-semibold text-slate-900" />
+                      </td>
+                      <td class="border-r border-slate-300 px-3 py-2 text-center">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1 rounded border ${pos.prioritySplit ? 'bg-amber-100 border-amber-400 text-amber-950 font-bold' : 'bg-slate-50 border-slate-300 text-slate-600'}">
+                          <input type="checkbox" ${pos.prioritySplit ? 'checked' : ''} onchange="togglePosPriority('${pos.id}')" />
+                          <span>Ưu tiên ca gãy</span>
+                        </label>
+                      </td>
+                      <td class="px-3 py-2">
+                        <div class="flex flex-wrap items-center justify-center gap-1.5">
+                          ${DAY_KEYS.map(dk => {
+                            const active = pos.activeDays.includes(dk);
+                            return `
+                              <label class="inline-flex items-center gap-1 px-2 py-1 rounded border cursor-pointer text-[11px] font-semibold ${
+                                active ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-500 border-slate-300'
+                              }">
+                                <input type="checkbox" class="hidden" ${active ? 'checked' : ''} onchange="togglePosDay('${pos.id}','${dk}')" />
+                                <span>${dk}</span>
+                              </label>
+                            `;
+                          }).join('')}
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 13. TAB 6: LỊCH CHUYỂN GỬI NGOẠI VIỆN (5 ĐƠN VỊ ĐỐI TÁC)
+     *************************************************************************/
+    function renderTab6() {
+      const filtered = db.referrals.filter(r => {
+        if (ui.referralDateFilter !== 'all' && r.date !== ui.referralDateFilter) return false;
+        if (ui.referralPartnerFilter !== 'all' && r.partner !== ui.referralPartnerFilter) return false;
+        return true;
+      });
+
+      return `
+        <div class="space-y-3">
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-bold text-slate-900 text-xs uppercase">Lịch chuyển gửi mẫu xét nghiệm ngoại viện (5 đơn vị đối tác)</h2>
+              <p class="text-[11px] text-slate-500">Quản lý giờ chốt mẫu, danh mục xét nghiệm chuyên sâu và nhân sự phụ trách bàn giao</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="ui.referralPartnerFilter=this.value; render();" class="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs">
+                <option value="all" ${ui.referralPartnerFilter === 'all' ? 'selected' : ''}>Tất cả 5 đơn vị đối tác</option>
+                ${REFERRAL_PARTNERS.map(p => `<option value="${p}" ${ui.referralPartnerFilter === p ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+              <button onclick="openAddReferralModal()" class="px-3 py-1.5 rounded bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">
+                + Thêm lịch chuyển gửi
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg border border-slate-300 overflow-x-auto shadow-2xs">
+            <table class="w-full border-collapse med-table text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-left">
+                  <th class="border-r border-slate-300 px-3 py-2">Ngày gửi</th>
+                  <th class="border-r border-slate-300 px-3 py-2">Giờ chốt mẫu</th>
+                  <th class="border-r border-slate-300 px-3 py-2">Đơn vị đối tác tiếp nhận</th>
+                  <th class="border-r border-slate-300 px-3 py-2">Danh mục xét nghiệm gửi</th>
+                  <th class="border-r border-slate-300 px-3 py-2">Người phụ trách</th>
+                  <th class="border-r border-slate-300 px-3 py-2">Trạng thái</th>
+                  <th class="px-3 py-2 text-center">Cập nhật</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${filtered.map(r => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="border-r border-slate-300 px-3 py-2 font-bold">${fmtVN(r.date)}</td>
+                    <td class="border-r border-slate-300 px-3 py-2 font-mono font-bold text-teal-800">${r.cutoff}</td>
+                    <td class="border-r border-slate-300 px-3 py-2 font-bold text-slate-900">${r.partner}</td>
+                    <td class="border-r border-slate-300 px-3 py-2">${r.tests}</td>
+                    <td class="border-r border-slate-300 px-3 py-2">${getStaff(r.staffId)?.name || r.staffId}</td>
+                    <td class="border-r border-slate-300 px-3 py-2">
+                      <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${
+                        r.status === 'Đã gửi' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                      }">${r.status}</span>
+                    </td>
+                    <td class="px-3 py-2 text-center">
+                      <button onclick="cycleReferralStatus('${r.id}')" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-medium">
+                        Đổi trạng thái
+                      </button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function cycleReferralStatus(id) {
+      const r = db.referrals.find(x => x.id === id);
+      if (!r) return;
+      const flow = ['Lên lịch', 'Chờ lấy mẫu', 'Đang chuẩn bị', 'Đã gửi'];
+      r.status = flow[(flow.indexOf(r.status) + 1) % flow.length];
+      saveDb(`Cập nhật trạng thái chuyển gửi ${r.partner} → ${r.status}`);
+      render();
+    }
+
+    function openAddReferralModal() {
+      openModal(`
+        <div class="px-4 py-3 bg-teal-800 text-white flex items-center justify-between">
+          <h3 class="font-bold text-sm">Thêm lịch chuyển gửi mẫu ngoại viện</h3>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="submitAddReferral(event)" class="p-4 space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold mb-1">Ngày gửi:</label>
+              <input type="date" id="rf-date" value="${ui.selectedDate}" required class="w-full px-3 py-1.5 rounded border border-slate-300" />
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">Giờ chốt mẫu:</label>
+              <input type="time" id="rf-cutoff" value="09:30" required class="w-full px-3 py-1.5 rounded border border-slate-300" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Đơn vị đối tác:</label>
+            <select id="rf-partner" class="w-full px-3 py-2 rounded border border-slate-300 bg-white">
+              ${REFERRAL_PARTNERS.map(p => `<option value="${p}">${p}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Danh mục xét nghiệm chuyển gửi:</label>
+            <input type="text" id="rf-tests" required placeholder="VD: Định lượng yếu tố đông máu VIII, IX..." class="w-full px-3 py-1.5 rounded border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Người phụ trách:</label>
+            <select id="rf-staff" class="w-full px-3 py-2 rounded border border-slate-300 bg-white">
+              ${db.staff.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-slate-300 bg-white">Hủy</button>
+            <button type="submit" class="px-3.5 py-1.5 rounded bg-teal-700 text-white font-semibold">Lưu lịch</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitAddReferral(e) {
+      e.preventDefault();
+      db.referrals.unshift({
+        id: 'RF' + Date.now(),
+        date: document.getElementById('rf-date').value,
+        cutoff: document.getElementById('rf-cutoff').value,
+        partner: document.getElementById('rf-partner').value,
+        tests: document.getElementById('rf-tests').value.trim(),
+        staffId: document.getElementById('rf-staff').value,
+        status: 'Chờ lấy mẫu'
+      });
+      saveDb('Thêm lịch chuyển gửi mẫu ngoại viện mới');
+      closeModal();
+      render();
+      toast('Đã thêm lịch chuyển gửi mẫu!', 'success');
+    }
+
+    /*************************************************************************
+     * 14. TAB 7: TỔNG HỢP CÔNG TRỰC THÁNG & LỊCH SỬ SỬA (AUDIT LOG)
+     *************************************************************************/
+    function renderTab7() {
+      const ym = ui.summaryMonth;
+      // Compute stats per staff for selected month
+      const statsMap = {};
+      db.staff.forEach(s => {
+        statsMap[s.id] = { staff: s, weekdayDuty: 0, weekendDuty: 0, thuongTru: 0, trucGac: 0 };
+      });
+
+      Object.entries(db.duty).forEach(([dStr, info]) => {
+        if (!dStr.startsWith(ym)) return;
+        const wknd = isWeekend(dStr);
+        // Main duty group members
+        db.staff.filter(s => s.group === info.d).forEach(s => {
+          if (statsMap[s.id]) {
+            if (wknd) statsMap[s.id].weekendDuty++;
+            else statsMap[s.id].weekdayDuty++;
+          }
+        });
+        // Thường trú (r)
+        if (info.r && statsMap[info.r]) statsMap[info.r].thuongTru++;
+        // Trực gác (g)
+        if (info.g && statsMap[info.g]) statsMap[info.g].trucGac++;
+        // HV tăng cường
+        (info.hvtc || []).forEach(hvId => {
+          if (statsMap[hvId]) statsMap[hvId].weekendDuty++;
+        });
+      });
+
+      const rows = Object.values(statsMap).filter(x => (x.weekdayDuty + x.weekendDuty + x.thuongTru + x.trucGac) > 0);
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <!-- Monthly Duty Summary Table (2 cols) -->
+          <div class="lg:col-span-2 bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-bold text-slate-900 text-xs uppercase">Tổng hợp công trực tháng ${ym.split('-')[1]}/${ym.split('-')[0]}</h2>
+                <p class="text-[11px] text-slate-500">Thống kê tự động công trực ngày thường, cuối tuần, thường trú (r) và trực gác (g)</p>
+              </div>
+              <select onchange="ui.summaryMonth=this.value; render();" class="px-3 py-1.5 rounded border border-slate-300 bg-white text-xs font-semibold">
+                <option value="2026-11" ${ym === '2026-11' ? 'selected' : ''}>Tháng 11/2026</option>
+                <option value="2026-12" ${ym === '2026-12' ? 'selected' : ''}>Tháng 12/2026</option>
+                <option value="2027-01" ${ym === '2027-01' ? 'selected' : ''}>Tháng 01/2027</option>
+              </select>
+            </div>
+
+            <div class="max-h-[480px] overflow-y-auto border border-slate-300 rounded-md">
+              <table class="w-full border-collapse med-table text-xs">
+                <thead class="sticky top-0 bg-slate-100">
+                  <tr class="text-left">
+                    <th class="border-r border-slate-300 px-3 py-2">Nhân sự</th>
+                    <th class="border-r border-slate-300 px-3 py-2">Nhóm tua</th>
+                    <th class="border-r border-slate-300 px-3 py-2 text-center">Trực thường</th>
+                    <th class="border-r border-slate-300 px-3 py-2 text-center">Trực T7/CN</th>
+                    <th class="border-r border-slate-300 px-3 py-2 text-center">Thường trú (r)</th>
+                    <th class="border-r border-slate-300 px-3 py-2 text-center">Trực gác (g)</th>
+                    <th class="px-3 py-2 text-center font-bold">Tổng công</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${rows.map(r => {
+                    const total = r.weekdayDuty + r.weekendDuty + r.thuongTru + r.trucGac;
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="border-r border-slate-300 px-3 py-1.5 font-semibold text-slate-900">${r.staff.name}</td>
+                        <td class="border-r border-slate-300 px-3 py-1.5 text-teal-800 font-medium">${r.staff.group}</td>
+                        <td class="border-r border-slate-300 px-3 py-1.5 text-center">${r.weekdayDuty}</td>
+                        <td class="border-r border-slate-300 px-3 py-1.5 text-center font-semibold text-amber-800">${r.weekendDuty}</td>
+                        <td class="border-r border-slate-300 px-3 py-1.5 text-center">${r.thuongTru}</td>
+                        <td class="border-r border-slate-300 px-3 py-1.5 text-center">${r.trucGac}</td>
+                        <td class="px-3 py-1.5 text-center font-bold text-teal-900 bg-teal-50/40">${total}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Audit Log Panel (1 col) -->
+          <div class="bg-white p-3.5 rounded-lg border border-slate-300 shadow-2xs flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="font-bold text-slate-900 text-xs uppercase">Lịch sử sửa (Audit Log)</h2>
+              <span class="text-[11px] text-slate-500">${db.auditLog.length} bản ghi</span>
+            </div>
+            <div class="flex-1 max-h-[480px] overflow-y-auto divide-y divide-slate-200 border border-slate-200 rounded-md p-2 bg-slate-50/50 text-xs">
+              ${db.auditLog.map(log => `
+                <div class="py-2 first:pt-0">
+                  <div class="flex items-center justify-between text-[10px] text-slate-500 mb-0.5">
+                    <span class="font-semibold text-teal-800">${log.user}</span>
+                    <span class="font-mono">${log.time}</span>
+                  </div>
+                  <div class="text-slate-800 leading-snug">${log.action}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 15. CSV & EXCEL (.XLS) EXPORTS
+     *************************************************************************/
+    function exportMonthCsv() {
+      const ym = ui.summaryMonth;
+      const lines = ['Ngay,Thu,Nhom_Truc_d,Thuong_Tru_r,Truc_Gac_g,HV_Tang_Cuong,Trang_Thai'];
+      Object.keys(db.duty).filter(d => d.startsWith(ym)).sort().forEach(d => {
+        const it = db.duty[d];
+        lines.push([
+          fmtVN(d),
+          getDayKey(d),
+          `"${it.d || ''}"`,
+          `"${getStaff(it.r)?.name || it.r || ''}"`,
+          `"${getStaff(it.g)?.name || it.g || ''}"`,
+          `"${(it.hvtc || []).map(id => getStaff(id)?.name || id).join('; ')}"`,
+          db.locked[d] ? 'Da chot' : 'Du thao'
+        ].join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `LichTruc_KhoaXN_${ym}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast(`Đã xuất tệp CSV tháng ${ym}!`, 'success');
+    }
+
+    function exportMonthExcel() {
+      const ym = ui.summaryMonth;
+      let rows = '';
+      Object.keys(db.duty).filter(d => d.startsWith(ym)).sort().forEach(d => {
+        const it = db.duty[d];
+        rows += `<tr>
+          <td>${fmtVN(d)}</td>
+          <td>${DAY_NAMES[getDayKey(d)]}</td>
+          <td>${it.d || ''}</td>
+          <td>${getStaff(it.r)?.name || it.r || ''}</td>
+          <td>${getStaff(it.g)?.name || it.g || ''}</td>
+          <td>${(it.hvtc || []).map(id => getStaff(id)?.name || id).join(', ')}</td>
+          <td>${db.locked[d] ? 'Đã chốt' : 'Dự thảo'}</td>
+        </tr>`;
+      });
+      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body>
+        <table border="1">
+          <tr><th colspan="7">BỆNH VIỆN NHI HÀ NỘI — KHOA XÉT NGHIỆM — LỊCH TRỰC THÁNG ${ym}</th></tr>
+          <tr><th>Ngày</th><th>Thứ</th><th>Trực chính (d)</th><th>Thường trú (r)</th><th>Trực gác (g)</th><th>HV Tăng cường</th><th>Trạng thái</th></tr>
+          ${rows}
+        </table></body></html>`;
+      const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `LichTruc_KhoaXN_${ym}.xls`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast(`Đã xuất tệp Excel (.xls) tháng ${ym}!`, 'success');
+    }
+
+    /*************************************************************************
+     * 16. MAIN RENDER ENTRYPOINT
+     *************************************************************************/
+    function render() {
+      renderNavTabs();
+      const main = document.getElementById('main-workspace');
+      switch (ui.activeTab) {
+        case 'tab1': main.innerHTML = renderTab1(); break;
+        case 'tab2': main.innerHTML = renderTab2(); break;
+        case 'tab3': main.innerHTML = renderTab3(); break;
+        case 'tab4': main.innerHTML = renderTab4(); break;
+        case 'tab5': main.innerHTML = renderTab5(); break;
+        case 'tab6': main.innerHTML = renderTab6(); break;
+        case 'tab7': main.innerHTML = renderTab7(); break;
+        default: main.innerHTML = renderTab1();
+      }
+    }
+
+    window.onload = function() {
+      render();
+    };
+  </script>
+</body>
+</html>
