@@ -479,7 +479,7 @@ function kxHvWeekendCard(){
 }
 
 /* --- Vai trò trong nhóm: cọc 1 và người chạy mẫu SHPT --- */
-function kxRoleName(id,t){const r=(S.groupRoles||{})[t]||{};return nm(id)+(r.c1===id?' <b class="kx-c1">(cọc 1)</b>':'')+(r.shpt===id?' <span class="kx-shpt">SHPT</span>':'');}
+function kxRoleName(id,t){const r=(S.groupRoles||{})[t]||{},c=[r.c1===id?'kx-c1':'',r.shpt===id?'kx-shpt':''].filter(Boolean).join(' ');return c?`<span class="${c}" title="${[r.c1===id?'Cọc 1':'',r.shpt===id?'Chạy mẫu SHPT':''].filter(Boolean).join(' · ')}">${nm(id)}</span>`:nm(id);}
 function kxSetRole(t,k,id){S.groupRoles=S.groupRoles||{};const r=S.groupRoles[t]=S.groupRoles[t]||{};if(id)r[k]=id;else delete r[k];kxSave();}
 function kxRoleSelects(t){const m=teamMembers(t),r=(S.groupRoles||{})[t]||{},sel=(k,label)=>`<label class="calc">${label} <select onchange="kxSetRole(${t},'${k}',this.value)"><option value="">—</option>${m.map(id=>`<option value="${esc(id)}" ${r[k]===id?'selected':''}>${nm(id)}</option>`).join('')}</select></label>`;return m.length?`<div class="bar" style="gap:6px;margin:4px 0">${sel('c1','Cọc 1')}${sel('shpt','Chạy SHPT')}</div>`:'';}
 
@@ -527,7 +527,7 @@ function kxEraApply(){
   if(S.rules?.noTcFrom)for(const id of pool)delete S.rules.noTcFrom[id];}
  kxEraDraft=null;kxClose();S.mo=from.slice(0,7);kxSave();notify('Đã áp dụng bộ nhóm mới. Chọn cọc 1 và người chạy SHPT ở từng nhóm, rồi bấm Chạy lịch trực.');
 }
-document.head.insertAdjacentHTML('beforeend','<style>.kx-c1{color:#be123c}.kx-shpt{background:#fef08a;color:#713f12;padding:0 4px;border-radius:4px;font-size:11px;font-weight:600}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.kx-c1{color:#dc2626;font-weight:600}.kx-shpt{background:#fde047;padding:0 3px;border-radius:3px}</style>');
 
 function gayEditSection(ds,d){if(!NEWM(ds))return '';const auto=orderedStaffIds(gayIDs(d)),selected=new Set(S.gayOverrides?.[ds]??auto),source=fmt(addD(d,-2)),locked=!!S.final[ds];return `<div class="sec"><b>Người làm ca gãy / T+2</b><p class="calc">Mặc định lấy người của tua trực ${source.split('-').reverse().join('/')} (T−2). Tích chọn danh sách thực tế cho ngày này rồi lưu; có thể thay, thêm hoặc bỏ người. ${S.gayOverrides?.[ds]!==undefined?'Đang dùng danh sách đã chỉnh thủ công.':''}</p><div class="hvtc-members">${orderedStaff(S.staff).map(s=>`<label><input type="checkbox" data-gay-person="${s.id}" ${selected.has(s.id)?'checked':''} ${locked?'disabled':''}> ${nm(s.id)}</label>`).join('')}</div><div class="bar"><button class="btn p" data-gaysave="${ds}" ${locked?'disabled':''}>Lưu danh sách ca gãy</button><button class="btn" data-gayreset="${ds}" ${locked||S.gayOverrides?.[ds]===undefined?'disabled':''}>Dùng lại danh sách tự động</button></div></div>`;}
 function oldModal(){if(!S.ed)return '';const ds=S.ed,[y,m,dd]=ds.split('-').map(Number),d=new Date(y,m-1,dd,12),w=dow(d),nw=NEWM(ds),t=teamOn(d);
