@@ -160,7 +160,7 @@ const rk=(s,pid)=>{const i=(s.pos||[]).indexOf(pid);return i<0?99:i};
 const wk=()=>{const [y,m,d]=S.ws.split('-').map(Number);const b=new Date(y,m-1,d,12);return [...Array(7)].map((_,i)=>addD(b,i))};
 (function seed(){if(Object.keys(S.assign).length||S.leave.length)return;})();
 let save=()=>{try{localStorage.setItem('lichxn2',JSON.stringify(S));document.getElementById('save-status').textContent='Đã lưu trên trình duyệt · '+new Date().toLocaleTimeString('vi-VN')+' · chưa đồng bộ nhiều máy';}catch(e){document.getElementById('save-status').textContent='Chưa lưu được — hãy tải bản sao lưu';}};
-const NT=()=>S.nt||8,TUAS=()=>Array.from({length:NT()},(_,i)=>i+1),tn=t=>(S.tn&&S.tn[t])||'Team '+t;
+const NT=()=>S.nt||8,TUAS=()=>Array.from({length:NT()},(_,i)=>i+1).filter(t=>!(S.retiredTeams||[]).includes(t)),tn=t=>(S.tn&&S.tn[t])||'Team '+t;
 const esc=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const col=t=>'#0879B8',PA=p=>p.a||p.n;
 const ex=(ds,pid,k)=>((S.extra[ds]||{})[pid]||{})[k]||[];
@@ -325,7 +325,7 @@ function calv(){const [y,m]=S.mo.split('-').map(Number),n=new Date(y,m,0).getDat
 function tabv(nw){const [y,m]=S.mo.split('-').map(Number),n=new Date(y,m,0).getDate(),hvn=a=>(S.assign[fmt(a)+'|tc|X']||[]).filter(i=>st(i).role=='HV').map(nm).join(', '),nr=x=>`<span class="need">${x}</span>`;let r='';
  for(let i=1;i<=n;i++){const d=new Date(y,m-1,i,12),ds=fmt(d),w=dow(d),u=teamOn(d)?{...(S.duty[ds]||{}),d:teamOn(d),g:gayTeam(d),r:prevTeam(d)}:null;let bu='',c;
   if(nw){const t=teamOn(d),ra=prevTeam(d),g=gayOf(d);
-   c=`<td><select data-dt="${ds}"><option value="0">chưa có</option>${TUAS().map(x=>`<option value="${x}" ${x==t?'selected':''}>${esc(tn(x))}</option>`).join('')}</select>${u&&u.p?' '+nr('đề xuất'):''} ${t?rosterHTML(d):''}</td><td>${gayRosterHTML(d)}</td><td>${postDutyHTML(d)}<button class="ib" data-day="${ds}" title="Sửa / thêm người ra trực">✎</button></td>`}
+   c=`<td><select data-dt="${ds}"><option value="0">chưa có</option>${[...new Set([...TUAS(),...(t?[Number(t)]:[])])].sort((a,b)=>a-b).map(x=>`<option value="${x}" ${x==t?'selected':''}>${esc(tn(x))}</option>`).join('')}</select>${u&&u.p?' '+nr('đề xuất'):''} ${t?rosterHTML(d):''}</td><td>${gayRosterHTML(d)}</td><td>${postDutyHTML(d)}<button class="ib" data-day="${ds}" title="Sửa / thêm người ra trực">✎</button></td>`}
   else{
    if((w==4||w==5)&&hvn(addD(d,-5)))bu='HV nghỉ bù: '+hvn(addD(d,-5));
    c=u?`<td><b>${tn(u.d)}</b> ${rosterHTML(d)}</td><td>${postDutyHTML(d)}<button class="ib" data-day="${ds}" title="Sửa / thêm người ra trực">✎</button></td>`:`<td colspan="2">${nr('Cần xác nhận – chưa chạy lịch')}</td>`}
@@ -351,33 +351,40 @@ function kxModal(html,wide){kxClose();const box=document.createElement('div');bo
 
 /* --- Thứ tự vòng tua --- */
 function kxDerivedOrder(){const ds=Object.keys(S.duty).filter(d=>d.startsWith(S.mo)).sort(),o=[];for(const d of ds){const t=Number(S.duty[d]?.d);if(!t)continue;if(o.includes(t))break;o.push(t);}return o.length>1?o:TUAS();}
-function kxOrder(){const o=(S.rotOrder||[]).map(Number).filter(t=>t>=1&&t<=NT());return o.length>1?o:kxDerivedOrder();}
-function kxNext(t){const o=kxOrder(),i=o.indexOf(Number(t));return i<0?null:o[(i+1)%o.length];}
+/* Mỗi "bộ nhóm" (era) có ngày hiệu lực, thứ tự vòng và luật nhảy cóc riêng. */
+function kxEras(){return (S.rotEras||[]).slice().sort((a,b)=>a.from<b.from?-1:1);}
+function kxEra(ds){let e=null;for(const x of kxEras())if(x.from<=ds)e=x;return e;}
+function kxMid(){return S.mo+'-28';}
+function kxOrder(ds){const e=kxEra(ds||kxMid()),src=e?e.order:S.rotOrder,o=(src||[]).map(Number).filter(t=>t>=1&&t<=NT());return o.length>1?o:kxDerivedOrder();}
+function kxSkipOn(ds){const e=kxEra(ds);return !!(e?e.skip:S.rotSkip);}
+function kxSkipDay(ds){const e=kxEra(ds);return kxSkipOn(ds)&&dow(kxDate(ds))===1&&(!e||ds!==e.from);}
+/* Nhóm dự kiến của ngày ds khi ngày trước là nhóm t. */
+function kxNext(t,ds){const o=kxOrder(ds),i=o.indexOf(Number(t));if(i<0)return ds?o[0]:null;return o[(i+(ds&&kxSkipDay(ds)?2:1))%o.length];}
 
 /* --- Kiểm tra nối tháng --- */
-function kxSeam(lastDs){const first=fmt(addD(kxDate(lastDs),1)),a=teamOn(kxDate(lastDs)),b=teamOn(kxDate(first)),exp=a?kxNext(a):null;return{lastDs,first,a,b,exp,ok:!a||!b||b===exp};}
+function kxSeam(lastDs){const first=fmt(addD(kxDate(lastDs),1)),a=teamOn(kxDate(lastDs)),b=teamOn(kxDate(first)),exp=a?kxNext(a,first):null;return{lastDs,first,a,b,exp,ok:!a||!b||b===exp};}
 function kxRotationBanner(){
  const days=kxMonthDays(S.mo),prevLast=fmt(addD(kxDate(days[0]),-1)),s1=kxSeam(prevLast),s2=kxSeam(days[days.length-1]);
  const line=s=>{const t=x=>x?esc(tn(x)):'<span class="calc">chưa có</span>';const st=!s.a||!s.b?'<span class="calc">· chưa đủ dữ liệu để kiểm tra</span>':s.ok?'<span style="color:#047857;font-weight:600">✓ đúng vòng</span>':`<span style="color:#be123c;font-weight:600">⚠ khác vòng · dự kiến ${esc(tn(s.exp))}</span>`;return `<div>${kxVN(s.lastDs)} ${t(s.a)} → ${kxVN(s.first)} ${t(s.b)} ${st}</div>`;};
- const order=kxOrder().map(t=>esc(tn(t))).join(' → ');
- return `<div class="card" style="border-left:4px solid #0f766e"><div class="bar" style="margin-bottom:6px"><b>Vòng tua trực tự động</b><span class="calc">${order} → lặp lại · mỗi ngày một nhóm, kể cả T7/CN, nối liền qua các tháng</span><span style="flex:1"></span><button class="btn" onclick="kxOrderDialog()">Sửa thứ tự vòng</button><button class="btn p" onclick="kxRotationDialog()">⚙ Chạy lịch trực</button></div><div style="font-size:12px;line-height:1.7"><b>Nối tháng:</b>${line(s1)}${line(s2)}</div></div>`;
+ const order=kxOrder().map(t=>esc(tn(t))).join(' → '),era=kxEra(kxMid()),skip=kxSkipOn(kxMid());
+ return `<div class="card" style="border-left:4px solid #0f766e"><div class="bar" style="margin-bottom:6px"><b>Vòng tua trực tự động</b><span class="calc">${order} → lặp lại · mỗi ngày một nhóm, kể cả T7/CN/lễ (trực 24h)${skip?' · <b>chột ca: mỗi thứ Hai nhảy 1 nhóm</b> để các nhóm không cố định một thứ':''}${era?' · bộ nhóm từ '+kxVN(era.from)+'/'+era.from.slice(0,4):''}</span><span style="flex:1"></span><button class="btn" onclick="kxOrderDialog()">Sửa thứ tự vòng</button><button class="btn p" onclick="kxRotationDialog()">⚙ Chạy lịch trực</button></div><div style="font-size:12px;line-height:1.7"><b>Nối tháng:</b>${line(s1)}${line(s2)}</div></div>`;
 }
 function kxOrderDialog(){
  const cur=kxOrder(),rest=TUAS().filter(t=>!cur.includes(t));
  const row=(t,i,on)=>`<div class="mrow" data-kxord="${t}" style="border:1px solid var(--bd);border-radius:7px;padding:4px 8px"><input type="checkbox" ${on?'checked':''}> <b style="min-width:110px">${esc(tn(t))}</b><span class="calc">${teamMembers(t).length} người</span><span style="flex:1"></span><button class="btn" onclick="kxOrdMove(this,-1)">↑</button><button class="btn" onclick="kxOrdMove(this,1)">↓</button></div>`;
- kxModal(`<div class="bar"><h3 style="margin:0">Thứ tự vòng tua</h3><span style="flex:1"></span><button class="btn" onclick="kxClose()">Đóng</button></div><p class="calc">Tích các nhóm tham gia vòng và sắp xếp thứ tự. Nhóm không tích (vd. nhóm dự phòng) không được xếp tự động.</p><div id="kx-ord" style="display:grid;gap:6px">${cur.map((t,i)=>row(t,i,true)).join('')}${rest.map((t,i)=>row(t,i,false)).join('')}</div><div class="bar" style="margin-top:12px"><button class="btn" onclick="S.rotOrder=null;kxClose();kxSave();notify('Đã dùng lại thứ tự lấy từ lịch tháng này.')">Lấy theo lịch hiện tại</button><span style="flex:1"></span><button class="btn p" onclick="kxOrdSave()">Lưu thứ tự</button></div>`);
+ kxModal(`<div class="bar"><h3 style="margin:0">Thứ tự vòng tua</h3><span style="flex:1"></span><button class="btn" onclick="kxClose()">Đóng</button></div><p class="calc">Tích các nhóm tham gia vòng và sắp xếp thứ tự. Nhóm không tích (vd. nhóm dự phòng) không được xếp tự động.</p><div id="kx-ord" style="display:grid;gap:6px">${cur.map((t,i)=>row(t,i,true)).join('')}${rest.map((t,i)=>row(t,i,false)).join('')}</div><label style="display:block;margin-top:10px"><input type="checkbox" id="kx-skip" ${kxSkipOn(kxMid())?'checked':''}> Chột ca: mỗi thứ Hai nhảy qua 1 nhóm (vòng lệch 1 ngày mỗi tuần, nhóm không cố định một thứ)</label><div class="bar" style="margin-top:12px">${kxEra(kxMid())?'':`<button class="btn" onclick="S.rotOrder=null;kxClose();kxSave();notify('Đã dùng lại thứ tự lấy từ lịch tháng này.')">Lấy theo lịch hiện tại</button>`}<span style="flex:1"></span><button class="btn p" onclick="kxOrdSave()">Lưu thứ tự</button></div>`);
 }
 function kxOrdMove(btn,k){const r=btn.closest('[data-kxord]'),sib=k<0?r.previousElementSibling:r.nextElementSibling;if(!sib)return;k<0?r.parentNode.insertBefore(r,sib):r.parentNode.insertBefore(sib,r);}
-function kxOrdSave(){const o=[...document.querySelectorAll('#kx-ord [data-kxord]')].filter(r=>r.querySelector('input').checked).map(r=>Number(r.dataset.kxord));if(o.length<2)return notify('Chọn ít nhất 2 nhóm cho vòng tua.');S.rotOrder=o;kxClose();kxSave();notify('Đã lưu thứ tự vòng: '+o.map(tn).join(' → '));}
+function kxOrdSave(){const o=[...document.querySelectorAll('#kx-ord [data-kxord]')].filter(r=>r.querySelector('input').checked).map(r=>Number(r.dataset.kxord));if(o.length<2)return notify('Chọn ít nhất 2 nhóm cho vòng tua.');const skip=document.getElementById('kx-skip').checked,e=kxEra(kxMid());if(e){e.order=o;e.skip=skip;}else{S.rotOrder=o;S.rotSkip=skip;}kxClose();kxSave();notify('Đã lưu thứ tự vòng: '+o.map(tn).join(' → '));}
 
 /* --- Chạy lịch trực: xem trước rồi áp dụng --- */
 let kxPlan=null;
-function kxDefaultStart(from){const prev=teamOn(addD(kxDate(from),-1));return (prev&&kxNext(prev))||kxOrder()[0];}
+function kxDefaultStart(from){const prev=teamOn(addD(kxDate(from),-1));return (prev&&kxNext(prev,from))||kxOrder(from)[0];}
 function kxRotationDialog(){
  const days=kxMonthDays(S.mo),from=days.find(d=>!S.final[d])||days[0],to=days[days.length-1];
  kxModal(`<div class="bar"><h3 style="margin:0">Chạy lịch trực tự động · tháng ${S.mo.slice(5)}/${S.mo.slice(0,4)}</h3><span style="flex:1"></span><button class="btn" onclick="kxClose()">Đóng</button></div>
  <div class="bar" style="gap:10px;flex-wrap:wrap"><label>Từ ngày <input type="date" id="kx-from" value="${from}"></label><label>Đến ngày <input type="date" id="kx-to" value="${to}"></label><button class="btn" onclick="document.getElementById('kx-to').value='${kxMonthDays(kxShiftMonth(S.mo,1)).pop()}';kxPreview()">+ đến hết tháng sau</button>
- <label>Bắt đầu bằng <select id="kx-start">${kxOrder().map(t=>`<option value="${t}" ${t===kxDefaultStart(from)?'selected':''}>${esc(tn(t))}</option>`).join('')}</select></label></div>
+ <label>Bắt đầu bằng <select id="kx-start">${kxOrder(from).map(t=>`<option value="${t}" ${t===kxDefaultStart(from)?'selected':''}>${esc(tn(t))}</option>`).join('')}</select></label></div>
  <div class="bar" style="gap:14px;flex-wrap:wrap"><label><input type="radio" name="kx-mode" value="follow" checked> Gặp ngày đã chốt khác vòng: <b>nối tiếp từ nhóm đã chốt</b></label><label><input type="radio" name="kx-mode" value="keep"> Giữ đúng vòng dự kiến</label><label><input type="checkbox" id="kx-over"> Ghi đè cả tua nhập tay chưa chốt</label></div>
  <p class="calc" style="margin:4px 0 8px">Nhóm bắt đầu tự tính từ nhóm trực ngày hôm trước. Ngày đã chốt không bao giờ bị thay đổi. Kết quả là bản nháp (đề xuất) cho đến khi chốt từng ngày.</p>
  <div class="bar"><button class="btn" onclick="kxPreview()">Xem trước</button><span id="kx-sum" class="calc"></span><span style="flex:1"></span><button class="btn p" id="kx-apply" onclick="kxApply()" disabled>Áp dụng thay đổi</button></div>
@@ -387,9 +394,11 @@ function kxRotationDialog(){
  kxPreview();
 }
 function kxBuild(from,to,start,mode,over){
- const o=kxOrder(),rows=[];let i=o.indexOf(Number(start));if(i<0)i=0;
+ let o=kxOrder(from),era=kxEra(from),i=o.indexOf(Number(start));const rows=[];if(i<0)i=0;
  for(let d=kxDate(from);fmt(d)<=to;d=addD(d,1)){
-  const ds=fmt(d),rec=S.duty[ds],cur=rec?.d?Number(rec.d):null,exp=o[i%o.length];let next=null,status,kind;
+  const ds=fmt(d),rec=S.duty[ds],cur=rec?.d?Number(rec.d):null;
+  if(rows.length){const e=kxEra(ds);if(e!==era){era=e;o=kxOrder(ds);const last=rows[rows.length-1],p=o.indexOf(Number(last.next||last.cur||last.exp));i=p<0?0:p+1;}else if(kxSkipDay(ds))i++;}
+  const exp=o[i%o.length];let next=null,status,kind;
   if(S.final[ds]){
    if(!cur){status='Đã chốt · chưa có tua';kind='warn';}
    else if(cur===exp){status='Đã chốt · đúng vòng';kind='keep';}
@@ -399,6 +408,7 @@ function kxBuild(from,to,start,mode,over){
    status=cur===exp?'Tua nhập tay · đúng vòng':`Giữ tua nhập tay · dự kiến ${tn(exp)}`;kind=cur===exp?'keep':'warn';
    if(mode==='follow'&&o.includes(cur))i=o.indexOf(cur);
   }else{next=exp;if(!cur){status='Thêm mới';kind='new';}else if(cur===exp){status='Không đổi';kind='keep';next=null;}else{status='Đổi từ '+tn(cur);kind='chg';}}
+  if(rows.length&&kxSkipDay(ds))status+=' · chột ca';
   rows.push({ds,cur,exp,next,status,kind,final:!!S.final[ds],hol:isHoliday(ds)});i++;
  }
  return rows;
@@ -430,20 +440,22 @@ function kxHvSet(ds,tid,hours){
 function kxHvClearDay(ds){delete S.hvtc.days[ds];if(S.hvtc.extraDays?.[ds])delete S.hvtc.extraDays[ds];}
 function kxHvAutoDialog(){
  const teams=hvTeams();if(!teams.some(t=>t.members.length))return notify('Chưa có thành viên trong Team HV. Thêm thành viên ở mục Team HV tăng cường trước.');
- const days=kxMonthDays(S.mo),lastBooked=Object.keys(S.hvtc.days).concat(Object.keys(S.hvtc.extraDays||{})).filter(d=>d<days[0]).sort().pop(),lastTeam=lastBooked?kxHvBooked(lastBooked)[0]:null,startIdx=lastTeam?(teams.findIndex(t=>t.id===lastTeam)+1)%teams.length:0;
+ const days=kxMonthDays(S.mo),mode=S.hvWeekendMode||'swap',lastSat=Object.keys(S.hvtc.days).concat(Object.keys(S.hvtc.extraDays||{})).filter(d=>d<days[0]&&dow(kxDate(d))===6).sort().pop(),lastTeam=lastSat?kxHvBooked(lastSat)[0]:null,li=lastTeam?teams.findIndex(t=>t.id===lastTeam):-1,startIdx=li<0?0:(mode==='fixed'?li:(li+1)%teams.length);
  kxModal(`<div class="bar"><h3 style="margin:0">Xếp team HV hỗ trợ T7/CN · tháng ${S.mo.slice(5)}/${S.mo.slice(0,4)}</h3><span style="flex:1"></span><button class="btn" onclick="kxClose()">Đóng</button></div>
- <p class="calc">Mỗi ngày Thứ 7, Chủ nhật một team HV đi hỗ trợ, luân phiên theo thứ tự team. Người nghỉ phép, đi học Cấp cứu, vắng mặt được bỏ qua. Ca 8–17h của Team A/B được nghỉ bù T5/T6 tuần sau (kể cả khi rơi sang tháng sau). Ngày đã chốt không bị thay đổi.</p>
- <div class="bar" style="gap:12px;flex-wrap:wrap"><label>Bắt đầu bằng <select id="kxh-start">${teams.map((t,i)=>`<option value="${i}" ${i===startIdx?'selected':''}>${esc(t.name)} (${t.members.length})</option>`).join('')}</select></label><label>Giờ <select id="kxh-hours"><option value="8-17">8–17h (có nghỉ bù)</option><option value="8-12">8–12h (không nghỉ bù)</option></select></label><label><input type="checkbox" id="kxh-hol" checked> Gồm cả ngày lễ</label><label><input type="checkbox" id="kxh-over"> Ghi đè ngày đã xếp (chưa chốt)</label></div>
+ <p class="calc">Team đi T7 nghỉ bù T5 tuần sau, team đi CN nghỉ bù T6 tuần sau. Người nghỉ phép, đi học Cấp cứu, vắng mặt được bỏ qua. Ca 8–17h của Team A/B được nghỉ bù T5/T6 tuần sau (kể cả khi rơi sang tháng sau). Ngày đã chốt không bị thay đổi.</p>
+ <div class="bar" style="gap:12px;flex-wrap:wrap"><label>Cách xếp <select id="kxh-mode"><option value="swap" ${mode==='swap'?'selected':''}>2 team, đổi ngày T7/CN mỗi tuần</option><option value="fixed" ${mode==='fixed'?'selected':''}>2 team cố định (một team T7, một team CN)</option><option value="weekend" ${mode==='weekend'?'selected':''}>Mỗi cuối tuần 1 team đi cả T7, CN</option></select></label><label>Team đi T7 tuần đầu <select id="kxh-start">${teams.map((t,i)=>`<option value="${i}" ${i===startIdx?'selected':''}>${esc(t.name)} (${t.members.length})</option>`).join('')}</select></label><label>Giờ <select id="kxh-hours"><option value="8-17">8–17h (có nghỉ bù)</option><option value="8-12">8–12h (không nghỉ bù)</option></select></label><label><input type="checkbox" id="kxh-hol" checked> Gồm cả ngày lễ</label><label><input type="checkbox" id="kxh-over"> Ghi đè ngày đã xếp (chưa chốt)</label></div>
  <div class="bar"><button class="btn" onclick="kxHvPreview()">Xem trước</button><span id="kxh-sum" class="calc"></span><span style="flex:1"></span><button class="btn p" id="kxh-apply" onclick="kxHvApply()" disabled>Áp dụng</button></div><div id="kxh-prev" style="max-height:50vh;overflow:auto;border:1px solid var(--bd);border-radius:8px"></div>`,true);
- ['kxh-start','kxh-hours','kxh-hol','kxh-over'].forEach(id=>document.getElementById(id).addEventListener('change',kxHvPreview));kxHvPreview();
+ ['kxh-mode','kxh-start','kxh-hours','kxh-hol','kxh-over'].forEach(id=>document.getElementById(id).addEventListener('change',kxHvPreview));kxHvPreview();
 }
 let kxHvPlan=null;
 function kxHvPreview(){
  const teams=hvTeams(),start=Number(document.getElementById('kxh-start').value),hours=document.getElementById('kxh-hours').value,hol=document.getElementById('kxh-hol').checked,over=document.getElementById('kxh-over').checked;
- const rows=[];let k=start;
- for(const ds of kxMonthDays(S.mo)){const w=dow(kxDate(ds));if(!(w>=6||(hol&&isHoliday(ds))))continue;const t=teams[k%teams.length],booked=kxHvBooked(ds);let act,cls;
+ const mode=document.getElementById('kxh-mode').value,nT=teams.length;S.hvWeekendMode=mode;
+ const rows=[];let wk=-1,lastMon='';
+ for(const ds of kxMonthDays(S.mo)){const w=dow(kxDate(ds));if(!(w>=6||(hol&&isHoliday(ds))))continue;const m=fmt(mon(kxDate(ds)));if(m!==lastMon){lastMon=m;wk++;}
+  const base=mode==='fixed'?start:start+wk,idx=mode==='weekend'?base:(w===7?base+1:base),t=teams[idx%nT],booked=kxHvBooked(ds);let act,cls;
   if(S.final[ds]){act='Đã chốt · giữ nguyên';cls='keep';}else if(booked.length&&!over){act='Đã xếp sẵn · giữ nguyên';cls='keep';}else{act=booked.length?'Ghi đè':'Thêm mới';cls=booked.length?'chg':'new';}
-  rows.push({ds,w,team:t,act,cls,hours,members:cls==='keep'?[]:hvMembersForDay(ds,t.id),booked});k++;}
+  rows.push({ds,w,team:t,act,cls,hours,members:cls==='keep'?[]:hvMembersForDay(ds,t.id),booked});}
  kxHvPlan=rows;const n=rows.filter(r=>r.cls!=='keep').length;
  document.getElementById('kxh-sum').textContent=`${n} ngày sẽ được xếp`;document.getElementById('kxh-apply').disabled=!n;
  const color={new:'#ecfdf5',chg:'#fffbeb',keep:''};
@@ -466,9 +478,60 @@ function kxHvWeekendCard(){
  return `<details class="card" open><summary><b>Team HV hỗ trợ T7/CN</b> · ${ids.length} học viên đi trong tháng</summary><div class="bar" style="margin-top:8px"><button class="btn p" onclick="kxHvAutoDialog()">⚙ Xếp team HV T7/CN cả tháng</button><span class="calc">Luân phiên ${hvTeams().map(t=>esc(t.name)).join(' → ')} · nghỉ bù hiển thị cả khi rơi sang tháng sau.</span></div>${rows?`<div style="overflow:auto"><table class="tbl"><thead><tr><th>Học viên</th><th>Buổi 8–17h</th><th>Buổi 8–12h</th><th>Ngày đi</th><th>Nghỉ bù</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="calc">Chưa có học viên đi hỗ trợ T7/CN trong tháng này.</p>'}</details>`;
 }
 
+/* --- Vai trò trong nhóm: cọc 1 và người chạy mẫu SHPT --- */
+function kxRoleName(id,t){const r=(S.groupRoles||{})[t]||{};return nm(id)+(r.c1===id?' <b class="kx-c1">(cọc 1)</b>':'')+(r.shpt===id?' <span class="kx-shpt">SHPT</span>':'');}
+function kxSetRole(t,k,id){S.groupRoles=S.groupRoles||{};const r=S.groupRoles[t]=S.groupRoles[t]||{};if(id)r[k]=id;else delete r[k];kxSave();}
+function kxRoleSelects(t){const m=teamMembers(t),r=(S.groupRoles||{})[t]||{},sel=(k,label)=>`<label class="calc">${label} <select onchange="kxSetRole(${t},'${k}',this.value)"><option value="">—</option>${m.map(id=>`<option value="${esc(id)}" ${r[k]===id?'selected':''}>${nm(id)}</option>`).join('')}</select></label>`;return m.length?`<div class="bar" style="gap:6px;margin:4px 0">${sel('c1','Cọc 1')}${sel('shpt','Chạy SHPT')}</div>`:'';}
+
+/* --- Đổi bộ nhóm từ một ngày (dán bảng từ Excel) --- */
+function kxNorm(x){return String(x||'').normalize('NFC').toLowerCase().replace(/\./g,' ').replace(/\s+/g,' ').trim();}
+function kxMatch(name){const n=kxNorm(name);if(!n)return {ids:[]};const act=S.staff.filter(s=>!s.off);let m=act.filter(s=>kxNorm(s.name)===n);if(m.length)return {ids:m.map(s=>s.id)};
+ m=act.filter(s=>{const k=kxNorm(s.name);return k.endsWith(' '+n)||n.endsWith(' '+k)||k===n.replace(/ [a-d]$/,'');});return {ids:m.map(s=>s.id),fuzzy:true};}
+let kxEraDraft=null;
+function kxEraDialog(){
+ const next=kxShiftMonth(fmt(new Date()).slice(0,7),1)+'-01';
+ kxModal(`<div class="bar"><h3 style="margin:0">Đổi bộ nhóm trực từ một ngày</h3><span style="flex:1"></span><button class="btn" onclick="kxClose()">Đóng</button></div>
+ <p class="calc">Chép nguyên bảng trong Excel (từ ô "Nhóm trực" đến hết) rồi dán vào ô dưới. Mỗi dòng là một nhóm: cột đầu là số nhóm, các cột sau là thành viên. Cột có tiêu đề nhắc tới T7/Chủ nhật/Học viên 2 được dùng làm danh sách HV đi T7/CN. Các ngày trước ngày hiệu lực giữ nguyên người đã xếp.</p>
+ <textarea id="kxe-paste" rows="7" style="width:100%;font-family:inherit" placeholder="Dán bảng nhóm từ Excel vào đây"></textarea>
+ <div class="bar" style="gap:12px;flex-wrap:wrap"><label>Áp dụng từ ngày <input type="date" id="kxe-from" value="${next}"></label><label><input type="checkbox" id="kxe-skip" checked> Chột ca mỗi thứ Hai</label><label><input type="checkbox" id="kxe-hv" checked> Chia danh sách HV T7/CN thành Team A/B</label><button class="btn" onclick="kxEraParse()">Đọc bảng</button></div>
+ <div id="kxe-prev"></div><div class="bar" style="margin-top:10px"><span style="flex:1"></span><button class="btn p" id="kxe-apply" onclick="kxEraApply()" disabled>Áp dụng bộ nhóm mới</button></div>`,true);
+}
+function kxPickHTML(key,name,res){const opts=res.ids.length===1&&!res.fuzzy?'':`<select data-kxpick="${key}"><option value="">— bỏ qua —</option>${orderedStaff(S.staff.filter(s=>!s.off)).map(s=>`<option value="${esc(s.id)}" ${res.ids.length===1&&res.ids[0]===s.id?'selected':''}>${nm(s.id)}</option>`).join('')}</select>`;
+ return opts?`<span style="color:#be123c">${esc(name)}</span> → ${opts}`:nm(res.ids[0]);}
+function kxEraParse(){
+ const lines=document.getElementById('kxe-paste').value.split(/\r?\n/).map(l=>l.split('\t').map(c=>c.trim()));
+ const head=lines.find(r=>r.some(c=>/nhóm/i.test(c)))||[],poolCol=head.findIndex(c=>/t7|chủ nhật|học viên 2/i.test(c));
+ const groups=[],pool=[];
+ for(const r of lines){if(r===head)continue;const num=parseInt(r[0],10);if(num>0){const names=r.slice(1).filter((c,i)=>c&&i+1!==poolCol);groups.push({num,names});}
+  if(poolCol>0&&r[poolCol]&&!/[-–]\s*làm/i.test(r[poolCol]))pool.push(r[poolCol]);}
+ if(!groups.length){document.getElementById('kxe-prev').innerHTML='<p style="color:#be123c">Không đọc được nhóm nào. Hãy chép cả cột số nhóm.</p>';return;}
+ kxEraDraft={groups:groups.map(g=>({num:g.num,cells:g.names.map(n=>({name:n,res:kxMatch(n)}))})),pool:pool.map(n=>({name:n,res:kxMatch(n)}))};
+ const bad=[...kxEraDraft.groups.flatMap(g=>g.cells),...kxEraDraft.pool].filter(c=>c.res.ids.length!==1||c.res.fuzzy).length;
+ document.getElementById('kxe-prev').innerHTML=`<p class="calc">${groups.length} nhóm${pool.length?' · '+pool.length+' HV đi T7/CN':''}${bad?` · <b style="color:#be123c">${bad} tên cần chọn lại</b> (đỏ)`:' · khớp hết tên'}</p><table class="tbl"><tbody>${kxEraDraft.groups.map((g,gi)=>`<tr><td><b>Nhóm ${g.num}</b></td><td>${g.cells.map((c,ci)=>kxPickHTML(gi+'|'+ci,c.name,c.res)).join(' · ')}</td></tr>`).join('')}${pool.length?`<tr><td><b>HV T7/CN</b></td><td>${kxEraDraft.pool.map((c,ci)=>kxPickHTML('p|'+ci,c.name,c.res)).join(' · ')}</td></tr>`:''}</tbody></table>`;
+ document.getElementById('kxe-apply').disabled=false;
+}
+function kxPicked(key,c){const s=document.querySelector(`[data-kxpick="${key}"]`);return s?s.value:(c.res.ids[0]||'');}
+function kxEraApply(){
+ const from=document.getElementById('kxe-from').value;if(!from)return notify('Chọn ngày áp dụng.');
+ const groups=kxEraDraft.groups.map((g,gi)=>({num:g.num,ids:[...new Set(g.cells.map((c,ci)=>kxPicked(gi+'|'+ci,c)).filter(Boolean))]})),pool=[...new Set(kxEraDraft.pool.map((c,ci)=>kxPicked('p|'+ci,c)).filter(Boolean))];
+ if(!confirm(`Áp dụng ${groups.length} nhóm mới từ ${from.split('-').reverse().join('/')}? Các ngày trước đó giữ nguyên người đã xếp; tua chưa chốt từ ngày này trở đi sẽ được xóa để xếp lại.`))return;
+ // 1. Giữ nguyên người của mọi ngày trước ngày hiệu lực (và ngày đã chốt).
+ for(const[ds,r]of Object.entries(S.duty)){if(!r?.d)continue;if(ds<from||S.final[ds]){if(!Array.isArray(r.members))r.members=teamMembers(r.d);}else delete S.duty[ds];}
+ // 2. Thêm nhóm mới, ẩn nhóm cũ khỏi lựa chọn.
+ const base=NT(),old=TUAS(),newT=groups.map((g,i)=>base+i+1);S.nt=base+groups.length;S.retiredTeams=[...new Set([...(S.retiredTeams||[]),...old])];
+ groups.forEach((g,i)=>{const t=newT[i];S.tn[t]='Nhóm '+g.num;S.groupOrder=S.groupOrder||{};S.groupOrder[t]=g.ids;for(const id of g.ids){const s=S.staff.find(x=>x.id===id);setStaffTeams(s,[...staffTeams(s),t]);}});
+ // 3. Vòng tua của bộ nhóm mới.
+ S.rotEras=[...(S.rotEras||[]).filter(e=>e.from!==from),{from,order:newT,skip:document.getElementById('kxe-skip').checked}];
+ // 4. Team HV T7/CN.
+ if(pool.length&&document.getElementById('kxe-hv').checked){const half=Math.ceil(pool.length/2);S.hvtc.members=pool.slice(0,half);S.hvtc.teams=S.hvtc.teams||[];if(!S.hvtc.teams[0])S.hvtc.teams.push({id:'hv'+Date.now().toString(36),name:'Team B',members:[]});S.hvtc.teams[0].members=pool.slice(half);
+  if(S.rules?.noTcFrom)for(const id of pool)delete S.rules.noTcFrom[id];}
+ kxEraDraft=null;kxClose();S.mo=from.slice(0,7);kxSave();notify('Đã áp dụng bộ nhóm mới. Chọn cọc 1 và người chạy SHPT ở từng nhóm, rồi bấm Chạy lịch trực.');
+}
+document.head.insertAdjacentHTML('beforeend','<style>.kx-c1{color:#be123c}.kx-shpt{background:#fef08a;color:#713f12;padding:0 4px;border-radius:4px;font-size:11px;font-weight:600}</style>');
+
 function gayEditSection(ds,d){if(!NEWM(ds))return '';const auto=orderedStaffIds(gayIDs(d)),selected=new Set(S.gayOverrides?.[ds]??auto),source=fmt(addD(d,-2)),locked=!!S.final[ds];return `<div class="sec"><b>Người làm ca gãy / T+2</b><p class="calc">Mặc định lấy người của tua trực ${source.split('-').reverse().join('/')} (T−2). Tích chọn danh sách thực tế cho ngày này rồi lưu; có thể thay, thêm hoặc bỏ người. ${S.gayOverrides?.[ds]!==undefined?'Đang dùng danh sách đã chỉnh thủ công.':''}</p><div class="hvtc-members">${orderedStaff(S.staff).map(s=>`<label><input type="checkbox" data-gay-person="${s.id}" ${selected.has(s.id)?'checked':''} ${locked?'disabled':''}> ${nm(s.id)}</label>`).join('')}</div><div class="bar"><button class="btn p" data-gaysave="${ds}" ${locked?'disabled':''}>Lưu danh sách ca gãy</button><button class="btn" data-gayreset="${ds}" ${locked||S.gayOverrides?.[ds]===undefined?'disabled':''}>Dùng lại danh sách tự động</button></div></div>`;}
 function oldModal(){if(!S.ed)return '';const ds=S.ed,[y,m,dd]=ds.split('-').map(Number),d=new Date(y,m-1,dd,12),w=dow(d),nw=NEWM(ds),t=teamOn(d);
- const main=true?`<select data-dt="${ds}"><option value="0">chưa có</option>${TUAS().map(x=>`<option value="${x}" ${x==t?'selected':''}>${esc(tn(x))}</option>`).join('')}</select> ${t?`<span class="calc">${dutyNames(d)}</span>`:''}`:`<b>${t?esc(tn(t)):'-'}</b> <span class="calc">${t?tmem(t):''} (theo vòng xoay)</span>`;
+ const main=true?`<select data-dt="${ds}"><option value="0">chưa có</option>${[...new Set([...TUAS(),...(t?[Number(t)]:[])])].sort((a,b)=>a-b).map(x=>`<option value="${x}" ${x==t?'selected':''}>${esc(tn(x))}</option>`).join('')}</select> ${t?`<span class="calc">${dutyNames(d)}</span>`:''}`:`<b>${t?esc(tn(t)):'-'}</b> <span class="calc">${t?tmem(t):''} (theo vòng xoay)</span>`;
  const secs=S.xpos.map(p=>{const it=xItems(ds,p),free=TUAS().filter(x=>!it.t.includes(x)),pp=orderedStaff(S.staff.filter(s=>!s.off&&!it.h.includes(s.id)&&!it.lg.includes(s.id)));
   const rows=it.t.map(x=>`<div class="mrow"><span class="chip tc" style="border-left-color:${col(x)}">${esc(tn(x))}<i data-xrm="${ds}|${p.id}|t|${x}">×</i></span><span class="calc">${labIDs(ds,teamMembers(x)).map(id=>extraPersonHTML(ds,p.id,id)+extraNoteButton(ds,p.id,id)).join(' · ')||'chưa có thành viên'}</span></div>`).join('')+`<div class="mrow">${it.lg.map(i=>`<span class="chip ${st(i).role=='HV'?'hv':''}">${extraPersonHTML(ds,p.id,i)}${extraNoteButton(ds,p.id,i)}<i data-rm="${ds}|tc|X|${i}">×</i></span>`).join('')}${it.h.map(i=>{const v=viol(i,d,'X',p.id);return `<span class="chip ${v.length?'bad':''} ${st(i).role=='HV'?'hv':''}" title="${v.join('; ')}">${extraPersonHTML(ds,p.id,i)}${extraNoteButton(ds,p.id,i)}<i data-xrm="${ds}|${p.id}|h|${i}">×</i></span>`}).join('')}</div>`;
   return `<div class="sec"><b>${esc(p.n)}</b>${rows}<div class="bar" style="margin:6px 0 0"><select id="xt-${p.id}">${free.map(x=>`<option value="${x}">${esc(tn(x))}</option>`).join('')}</select><button class="btn" data-xt="${ds}|${p.id}">+ Tua</button><select id="xp-${p.id}">${pp.map(s=>`<option value="${s.id}">${esc(s.name)}${viol(s.id,d,'X',p.id).length?' ⚠':''}</option>`).join('')}</select><button class="btn" data-xp="${ds}|${p.id}">+ Người</button><input id="xn-${p.id}" maxlength="160" placeholder="Ghi chú sau tên người được thêm"></div></div>`}).join('');
@@ -687,7 +750,7 @@ function dutyIDs(d){
  });
  return orderedStaffIds([...new Set(ids)].filter(id=>!retiredOn(st(id),ds)&&!erAbsent(st(id),ds)));
 }
-function dutyNames(d){return dutyIDs(d).map(nm).join(' · ');}
+function dutyNames(d){const t=teamOn(d);return dutyIDs(d).map(id=>kxRoleName(id,t)).join(' · ');}
 function raMemForDate(d){const ids=postDutyIDs(d);return '<br><span class="calc">Nghỉ cả ngày:</span> '+postDutyFull(d).map(nm).join(' · ')+'<br><span class="calc">Làm sáng, nghỉ chiều:</span> '+postDutyAfternoon(d).map(nm).join(' · ');}
 function rosterHTML(d){return dutyIDs(d).map(id=>`<span class="chip ${st(id).role==='HV'?'hv':''}">${nm(id)}</span>`).join('');}
 function eligibleForSlot(k){const[ds,pid]=k.split('|');if(!holidaySlotAllowed(ds,pid))return [];return S.staff.filter(s=>!retiredOn(s,ds)&&!erAbsent(s,ds)&&(['tc','hop','qlcl'].includes(pid)||s.pos?.includes(pid))&&!(S.assign[k]||[]).includes(s.id)).sort((a,b)=>Number(isGayPriorityPerson(b.id,ds,pid))-Number(isGayPriorityPerson(a.id,ds,pid))||staffDisplayCompare(a,b)||rk(a,pid)-rk(b,pid)||a.name.localeCompare(b.name,'vi'));}
@@ -696,11 +759,11 @@ function assignPicked(id){const k=S.picker;if(!k||S.final[k.slice(0,10)])return 
 function staffTeams(s){return [...new Set(Array.isArray(s.teams)?s.teams:(s.team?[s.team]:[]))].filter(t=>Number.isInteger(t)&&t>0&&t<=NT());}
 function freezeFinalDuty(){for(const[ds,r]of Object.entries(S.duty))if(S.final[ds]&&!Array.isArray(r.members))r.members=dutyIDs(new Date(ds+'T12:00:00'));}
 function setStaffTeams(s,teams){freezeFinalDuty();s.teams=[...new Set(teams)].filter(t=>Number.isInteger(t)&&t>0&&t<=NT());s.team=s.teams[0]||0;}
-function personGroups(id){return [...staffTeams(st(id)).map(t=>({key:'d'+t,name:tn(t)})),...hvTeams().filter(t=>t.members.includes(id)).map(t=>({key:'hv'+t.id,name:t.name+' (HV TC)'}))];}
+function personGroups(id){return [...staffTeams(st(id)).filter(t=>!(S.retiredTeams||[]).includes(t)).map(t=>({key:'d'+t,name:tn(t)})),...hvTeams().filter(t=>t.members.includes(id)).map(t=>({key:'hv'+t.id,name:t.name+' (HV TC)'}))];}
 function warnGroupChoice(id,key,extra=[]){const names=[...new Set([...personGroups(id).filter(g=>g.key!==key).map(g=>g.name),...extra])];if(names.length)notify('Cảnh báo: '+(st(id).name==='?'?'Nhân sự này':st(id).name)+' đã thuộc '+names.join(', ')+'. Vẫn cho phép thêm vào nhóm này.');}
 function staffGroupsCell(s){return `<details><summary>${staffTeams(s).map(t=>esc(tn(t))).join(' · ')||'Chưa thuộc nhóm'}</summary><div class="hvtc-members">${TUAS().map(t=>`<label><input type="checkbox" data-staffgroup="${s.id}|${t}" ${staffTeams(s).includes(t)?'checked':''}> ${esc(tn(t))}</label>`).join('')}</div></details>`;}
 function teamMembers(t){const ids=S.staff.filter(s=>staffTeams(s).includes(t)&&!s.off).map(s=>s.id),order=S.groupOrder?.[t]||[];return orderedStaffIds([...order.filter(id=>ids.includes(id)),...ids.filter(id=>!order.includes(id))]);}
-function groupsCard(){return `<div class="card"><div class="bar"><b>Nhóm tua trực</b><button class="btn" data-tuaadd>+ Thêm nhóm</button><span class="calc">Sửa tên, thành viên và thứ tự hiển thị trong từng nhóm.</span></div><div class="groups-cards">${TUAS().map(t=>`<div class="group-card"><b>${esc(tn(t))}</b><p>${tmem(t)||'Chưa có thành viên'}</p><button class="btn" data-groupedit="${t}">✏ Sửa nhóm</button></div>`).join('')}</div></div>`;}
+function groupsCard(){return `<div class="card"><div class="bar"><b>Nhóm tua trực</b><button class="btn" data-tuaadd>+ Thêm nhóm</button><button class="btn p" onclick="kxEraDialog()">⇄ Đổi bộ nhóm từ ngày…</button><span class="calc">Sửa tên, thành viên và thứ tự hiển thị trong từng nhóm.</span></div><div class="groups-cards">${TUAS().map(t=>`<div class="group-card"><b>${esc(tn(t))}</b><p>${teamMembers(t).map(id=>kxRoleName(id,t)).join(' · ')||'Chưa có thành viên'}</p>${kxRoleSelects(t)}<button class="btn" data-groupedit="${t}">✏ Sửa nhóm</button></div>`).join('')}</div></div>`;}
 function openGroupEditor(t){const current=teamMembers(t),others=orderedStaff(S.staff.filter(s=>!current.includes(s.id)));document.getElementById('group-editor')?.remove();const box=document.createElement('div');box.id='group-editor';box.className='ov';box.innerHTML=`<div class="md" role="dialog" aria-modal="true" aria-label="Sửa nhóm trực"><div class="bar"><h3>Sửa ${esc(tn(t))}</h3><button class="btn" data-groupclose>Đóng</button></div><label>Tên nhóm <input id="group-name" maxlength="100" value="${esc(tn(t))}"></label><p class="calc">Kéo thả hoặc bấm ↑ ↓ để đổi thứ tự. Một người có thể thuộc nhiều nhóm. Tích chọn sẽ thêm vào nhóm này và giữ các nhóm khác; bỏ tích chỉ gỡ khỏi nhóm đang sửa. Ngày đã chốt hoặc đã thay người riêng giữ danh sách đã lưu.</p><div id="group-sort">${[...current.map(st),...others].map(s=>`<div class="bar group-sort-row" draggable="true" data-sortmember="${s.id}" style="margin:4px 0;padding:5px;border:1px solid #c5dce9;border-radius:6px"><span aria-hidden="true">⠿</span><label style="flex:1"><input type="checkbox" data-editmember="${s.id}" data-editgroup="${t}" ${staffTeams(s).includes(t)?'checked':''}> ${nm(s.id)} ${staffTeams(s).filter(x=>x!==t).length?'<small class="calc">(cũng thuộc '+staffTeams(s).filter(x=>x!==t).map(x=>esc(tn(x))).join(', ')+')</small>':''}</label><button class="btn" data-groupmove="-1" aria-label="Di chuyển lên">↑</button><button class="btn" data-groupmove="1" aria-label="Di chuyển xuống">↓</button></div>`).join('')}</div><button class="btn p" data-groupsave="${t}">Lưu nhóm</button></div>`;document.body.appendChild(box);}
 function saveGroup(t){const box=document.getElementById('group-editor'),ids=Array.from(box.querySelectorAll('[data-editmember]:checked')).map(e=>e.dataset.editmember),name=box.querySelector('#group-name').value.trim();if(!name)return notify('Nhập tên nhóm.');if(!ids.length)return notify('Chọn ít nhất một thành viên.');for(const[ds,r]of Object.entries(S.duty))if(S.final[ds]&&!r.members)r.members=dutyIDs(new Date(ds+'T12:00:00'));
  for(const s of S.staff){const teams=staffTeams(s).filter(x=>x!==t);if(ids.includes(s.id))teams.push(t);setStaffTeams(s,teams);}S.tn[t]=name;S.groupOrder=S.groupOrder||{};S.groupOrder[t]=ids;box.remove();render();notify('Đã lưu tên và thứ tự thành viên '+tn(t)+'.');}
