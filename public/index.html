@@ -135,7 +135,7 @@ const pad=n=>String(n).padStart(2,'0'),fmt=d=>d.getFullYear()+'-'+pad(d.getMonth
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const dow=d=>((d.getDay()+6)%7)+1;
 const mon=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);return addD(x,1-dow(x))};
-function lunar(d){try{const p=new Intl.DateTimeFormat('en-u-ca-chinese',{day:'numeric',month:'numeric',timeZone:'Asia/Ho_Chi_Minh'}).formatToParts(d);return p.find(x=>x.type=='day').value+'/'+p.find(x=>x.type=='month').value}catch(e){return ''}}
+function lunar(d){return kxLunar(d);try{const p=new Intl.DateTimeFormat('en-u-ca-chinese',{day:'numeric',month:'numeric',timeZone:'Asia/Ho_Chi_Minh'}).formatToParts(d);return p.find(x=>x.type=='day').value+'/'+p.find(x=>x.type=='month').value}catch(e){return ''}}
 let S={mo:'2026-10',cfg:{an:'2026-10-12',at:1,gay:-2},duty:{},staff:DEMO,assign:{},final:{},leave:[],tab:'lich',sel:null,ws:fmt(mon(new Date())),tn:{},nt:8,extra:{},xpos:[{id:'tc',n:'Tăng cường',a:'TC'}],cpos:[],gayOverrides:{},hopText:{},view:'cal',ed:null,ai:{url:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-2.5-flash',key:''},aiOpen:false,aiBusy:false,aiMsg:''};
 try{const r=localStorage.getItem('lichxn2');if(r){const o=JSON.parse(r);if(o&&o.staff)S=Object.assign(S,o,{sel:null,tab:'lich',ed:null,picker:null,aiBusy:false,aiMsg:''})}}catch(e){}
 S.gayOverrides=S.gayOverrides||{};S.hopText=S.hopText||{};
@@ -362,7 +362,7 @@ function kxSkipDay(ds){const e=kxEra(ds);return kxSkipOn(ds)&&dow(kxDate(ds))===
 function kxNext(t,ds){const o=kxOrder(ds),i=o.indexOf(Number(t));if(i<0)return ds?o[0]:null;return o[(i+(ds&&kxSkipDay(ds)?2:1))%o.length];}
 
 /* --- Kiểm tra nối tháng --- */
-function kxSeam(lastDs){const first=fmt(addD(kxDate(lastDs),1)),a=teamOn(kxDate(lastDs)),b=teamOn(kxDate(first)),exp=a?kxNext(a,first):null;return{lastDs,first,a,b,exp,ok:!a||!b||b===exp};}
+function kxSeam(lastDs){const first=fmt(addD(kxDate(lastDs),1)),a=teamOn(kxDate(lastDs)),b=teamOn(kxDate(first)),e=kxEra(first),exp=e&&e.from===first?kxBestStart(first,kxOrder(first)):a?kxNext(a,first):null;return{lastDs,first,a,b,exp,ok:!a||!b||b===exp};}
 function kxRotationBanner(){
  const days=kxMonthDays(S.mo),prevLast=fmt(addD(kxDate(days[0]),-1)),s1=kxSeam(prevLast),s2=kxSeam(days[days.length-1]);
  const line=s=>{const t=x=>x?esc(tn(x)):'<span class="calc">chưa có</span>';const st=!s.a||!s.b?'<span class="calc">· chưa đủ dữ liệu để kiểm tra</span>':s.ok?'<span style="color:#047857;font-weight:600">✓ đúng vòng</span>':`<span style="color:#be123c;font-weight:600">⚠ khác vòng · dự kiến ${esc(tn(s.exp))}</span>`;return `<div>${kxVN(s.lastDs)} ${t(s.a)} → ${kxVN(s.first)} ${t(s.b)} ${st}</div>`;};
@@ -379,7 +379,16 @@ function kxOrdSave(){const o=[...document.querySelectorAll('#kx-ord [data-kxord]
 
 /* --- Chạy lịch trực: xem trước rồi áp dụng --- */
 let kxPlan=null;
-function kxDefaultStart(from){const prev=teamOn(addD(kxDate(from),-1));return (prev&&kxNext(prev,from))||kxOrder(from)[0];}
+/* Ngày đầu một bộ nhóm mới: chọn nhóm mở đầu sao cho người vừa trực / vừa làm ca gãy ở bộ cũ được nghỉ lâu nhất. */
+/* Điểm phạt theo số ngày từ lần trực cuối ở bộ cũ đến lần trực đầu ở bộ mới: 1 ngày = trực liền, 2 ngày = trùng ca gãy, 3 ngày = vừa ca gãy hôm trước. */
+const KX_GAP_PEN={1:100,2:60,3:20,4:6,5:2};
+function kxPrevDuty(from){const m={},f=kxDate(from);for(let k=-10;k<0;k++)for(const id of dutyIDs(addD(f,k)))(m[id]=m[id]||[]).push(k);return m;}
+function kxStartScore(from,o,s){const w=kxPrevDuty(from),n=o.length;let i=s,pen=0;const issues=[];
+ for(let k=0;k<n;k++){const ds=fmt(addD(kxDate(from),k));if(k&&kxSkipDay(ds))i++;const t=o[i%n];
+  for(const id of teamMembers(t)){const g=Math.min(99,...(w[id]||[]).map(x=>k-x));if(KX_GAP_PEN[g]){pen+=KX_GAP_PEN[g];issues.push({ds,id,g});}}i++;}
+ return {pen,issues};}
+function kxBestStart(from,o){let best=o[0],bp=Infinity;o.forEach((t,s)=>{const p=kxStartScore(from,o,s).pen;if(p<bp){bp=p;best=t;}});return best;}
+function kxDefaultStart(from){const e=kxEra(from);if(e&&e.from===from)return kxBestStart(from,kxOrder(from));const prev=teamOn(addD(kxDate(from),-1));return (prev&&kxNext(prev,from))||kxOrder(from)[0];}
 function kxRotationDialog(){
  const days=kxMonthDays(S.mo),from=days.find(d=>!S.final[d])||days[0],to=days[days.length-1];
  kxModal(`<div class="bar"><h3 style="margin:0">Chạy lịch trực tự động · tháng ${S.mo.slice(5)}/${S.mo.slice(0,4)}</h3><span style="flex:1"></span><button class="btn" onclick="kxClose()">Đóng</button></div>
@@ -397,7 +406,7 @@ function kxBuild(from,to,start,mode,over){
  let o=kxOrder(from),era=kxEra(from),i=o.indexOf(Number(start));const rows=[];if(i<0)i=0;
  for(let d=kxDate(from);fmt(d)<=to;d=addD(d,1)){
   const ds=fmt(d),rec=S.duty[ds],cur=rec?.d?Number(rec.d):null;
-  if(rows.length){const e=kxEra(ds);if(e!==era){era=e;o=kxOrder(ds);const last=rows[rows.length-1],p=o.indexOf(Number(last.next||last.cur||last.exp));i=p<0?0:p+1;}else if(kxSkipDay(ds))i++;}
+  if(rows.length){const e=kxEra(ds);if(e!==era){era=e;o=kxOrder(ds);const last=rows[rows.length-1],p=o.indexOf(Number(last.next||last.cur||last.exp));i=e&&e.from===ds?Math.max(0,o.indexOf(kxBestStart(ds,o))):(p<0?0:p+1);}else if(kxSkipDay(ds))i++;}
   const exp=o[i%o.length];let next=null,status,kind;
   if(S.final[ds]){
    if(!cur){status='Đã chốt · chưa có tua';kind='warn';}
@@ -420,6 +429,9 @@ function kxPreview(){
  const color={new:'#ecfdf5',chg:'#fffbeb',warn:'#fff1f2',keep:''};
  const changes=rows.filter(r=>r.next).length,warns=rows.filter(r=>r.kind==='warn').length;
  document.getElementById('kx-sum').innerHTML=`${changes} ngày sẽ được xếp/đổi · ${warns?`<b style="color:#be123c">${warns} ngày cần xác nhận</b>`:'không có ngày lệch vòng'}`;
+ const eStart=kxEras().find(e=>e.from>=from&&e.from<=to);
+ if(eStart){const w=kxPrevDuty(eStart.from),near=[];rows.filter(r=>r.ds>=eStart.from).slice(0,7).forEach(r=>{const t=r.next||r.cur||r.exp,k=Math.round((kxDate(r.ds)-kxDate(eStart.from))/864e5);for(const id of teamMembers(t)){const g=Math.min(99,...(w[id]||[]).map(x=>k-x));if(g<=3)near.push(`${esc(st(id).name)} (trực ${kxVN(fmt(addD(kxDate(r.ds),-g)))} → ${kxVN(r.ds)})`);}});
+  document.getElementById('kx-sum').innerHTML+=`<br>Chuyển bộ nhóm ${kxVN(eStart.from)}: mở đầu bằng <b>${esc(tn(rows.find(r=>r.ds===eStart.from)?.next||rows.find(r=>r.ds===eStart.from)?.exp))}</b> để người vừa trực ở bộ cũ được nghỉ lâu nhất${near.length?` · còn sát: ${near.join(', ')}`:' · không ai phải trực lại trong vòng 3 ngày'}`;}
  document.getElementById('kx-apply').disabled=!changes;
  document.getElementById('kx-prev').innerHTML=`<table class="tbl"><thead><tr><th>Ngày</th><th>Hiện tại</th><th>Theo vòng</th><th>Sau khi áp dụng</th><th>Ghi chú</th></tr></thead><tbody>${rows.map(r=>{const w=dow(kxDate(r.ds));return `<tr style="background:${color[r.kind]||(w>=6?'#f8fafc':'')}"><td style="white-space:nowrap"><b>${kxVN(r.ds)}</b> <span class="calc">${kxDOW[w]}</span>${r.hol?' <span class="holiday-badge">Lễ</span>':''}${r.final?' 🔒':''}</td><td>${r.cur?esc(tn(r.cur)):'<span class="calc">—</span>'}</td><td>${esc(tn(r.exp))}</td><td><b>${esc(tn(r.next||r.cur||r.exp))}</b></td><td>${esc(r.status)}</td></tr>`;}).join('')}</tbody></table>`;
 }
@@ -527,6 +539,29 @@ function kxEraApply(){
   if(S.rules?.noTcFrom)for(const id of pool)delete S.rules.noTcFrom[id];}
  kxEraDraft=null;kxClose();S.mo=from.slice(0,7);kxSave();notify('Đã áp dụng bộ nhóm mới. Chọn cọc 1 và người chạy SHPT ở từng nhóm, rồi bấm Chạy lịch trực.');
 }
+/* --- Âm lịch Việt Nam (múi giờ UTC+7, thuật toán Hồ Ngọc Đức) --- */
+const kxLunCache={};
+function kxJd(dd,mm,yy){const a=Math.floor((14-mm)/12),y=yy+4800-a,m=mm+12*a-3;let jd=dd+Math.floor((153*m+2)/5)+365*y+Math.floor(y/4)-Math.floor(y/100)+Math.floor(y/400)-32045;if(jd<2299161)jd=dd+Math.floor((153*m+2)/5)+365*y+Math.floor(y/4)-32083;return jd;}
+function kxNewMoon(k){const T=k/1236.85,T2=T*T,T3=T2*T,dr=Math.PI/180;let Jd1=2415020.75933+29.53058868*k+0.0001178*T2-0.000000155*T3;Jd1+=0.00033*Math.sin((166.56+132.87*T-0.009173*T2)*dr);
+ const M=359.2242+29.10535608*k-0.0000333*T2-0.00000347*T3,Mpr=306.0253+385.81691806*k+0.0107306*T2+0.00001236*T3,F=21.2964+390.67050646*k-0.0016528*T2-0.00000239*T3;
+ let C1=(0.1734-0.000393*T)*Math.sin(M*dr)+0.0021*Math.sin(2*dr*M);
+ C1=C1-0.4068*Math.sin(Mpr*dr)+0.0161*Math.sin(dr*2*Mpr);
+ C1=C1-0.0004*Math.sin(dr*3*Mpr);
+ C1=C1+0.0104*Math.sin(dr*2*F)-0.0051*Math.sin(dr*(M+Mpr));
+ C1=C1-0.0074*Math.sin(dr*(M-Mpr))+0.0004*Math.sin(dr*(2*F+M));
+ C1=C1-0.0004*Math.sin(dr*(2*F-M))-0.0006*Math.sin(dr*(2*F+Mpr));
+ C1=C1+0.0010*Math.sin(dr*(2*F-Mpr))+0.0005*Math.sin(dr*(2*Mpr+M));
+ const dt=T<-11?0.001+0.000839*T+0.0002261*T2-0.00000845*T3-0.000000081*T*T3:-0.000278+0.000265*T+0.000262*T2;return Jd1+C1-dt;}
+function kxNewMoonDay(k,tz){return Math.floor(kxNewMoon(k)+0.5+tz/24);}
+function kxSunLong(jdn,tz){const T=(jdn-0.5-tz/24-2451545.0)/36525,T2=T*T,dr=Math.PI/180,M=357.52910+35999.05030*T-0.0001559*T2-0.00000048*T*T2,L0=280.46645+36000.76983*T+0.0003032*T2;
+ let DL=(1.914600-0.004817*T-0.000014*T2)*Math.sin(dr*M);DL+=(0.019993-0.000101*T)*Math.sin(dr*2*M)+0.000290*Math.sin(dr*3*M);let L=(L0+DL)*dr;L=L-Math.PI*2*Math.floor(L/(Math.PI*2));return Math.floor(L/Math.PI*6);}
+function kxMonth11(yy,tz){const off=kxJd(31,12,yy)-2415021,k=Math.floor(off/29.530588853);let nm=kxNewMoonDay(k,tz);if(kxSunLong(nm,tz)>=9)nm=kxNewMoonDay(k-1,tz);return nm;}
+function kxLeapOffset(a11,tz){const k=Math.floor((a11-2415021.076998695)/29.530588853+0.5);let last=0,i=1,arc=kxSunLong(kxNewMoonDay(k+i,tz),tz);do{last=arc;i++;arc=kxSunLong(kxNewMoonDay(k+i,tz),tz);}while(arc!==last&&i<14);return i-1;}
+function kxSolar2Lunar(dd,mm,yy,tz){const day=kxJd(dd,mm,yy),k=Math.floor((day-2415021.076998695)/29.530588853);let ms=kxNewMoonDay(k+1,tz);if(ms>day)ms=kxNewMoonDay(k,tz);
+ let a11=kxMonth11(yy,tz),b11=a11,ly;if(a11>=ms){ly=yy;a11=kxMonth11(yy-1,tz);}else{ly=yy+1;b11=kxMonth11(yy+1,tz);}
+ const ld=day-ms+1,diff=Math.floor((ms-a11)/29);let leap=0,lm=diff+11;if(b11-a11>365){const lmd=kxLeapOffset(a11,tz);if(diff>=lmd){lm=diff+10;if(diff===lmd)leap=1;}}
+ if(lm>12)lm-=12;if(lm>=11&&diff<4)ly-=1;return [ld,lm,ly,leap];}
+function kxLunar(d){const key=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();if(kxLunCache[key])return kxLunCache[key];try{const[l,m,,leap]=kxSolar2Lunar(d.getDate(),d.getMonth()+1,d.getFullYear(),7);return kxLunCache[key]=l+'/'+m+(leap?' nhuận':'');}catch(e){return '';}}
 document.head.insertAdjacentHTML('beforeend','<style>.kx-c1{color:#dc2626;font-weight:600}.kx-shpt{background:#fde047;padding:0 3px;border-radius:3px}</style>');
 
 /* --- Tô màu cọc 1 / SHPT trong file xuất --- */
