@@ -496,7 +496,9 @@ function kxSetRole(t,k,id){S.groupRoles=S.groupRoles||{};const r=S.groupRoles[t]
 function kxC1First(ids,t){const r=t&&(S.groupRoles||{})[t]||{},c=[r.c1,r.alt].filter(x=>x&&ids.includes(x));return c.length?[...c,...ids.filter(i=>!c.includes(i))]:ids;}
 function kxAltTurn(t,ds){const r=(S.groupRoles||{})[t]||{};if(!r.alt||!r.c1||ds<(r.altFrom||''))return r.c1;let n=0;for(let d=kxDate(r.altFrom||ds);fmt(d)<ds;d=addD(d,1))if(Number(S.duty[fmt(d)]?.d)===Number(t))n++;return n%2?r.alt:r.c1;}
 function kxAltMembers(t,ds){const m=teamMembers(t),r=(S.groupRoles||{})[t]||{};if(!t||!r.alt||!r.c1||!S.staff.some(s=>s.id===r.alt)||ds<(r.altFrom||''))return m;return kxAltTurn(t,ds)===r.c1?m.filter(x=>x!==r.alt):[...m.filter(x=>x!==r.c1&&x!==r.alt),r.alt];}
-function kxAltHtml(t){const r=(S.groupRoles||{})[t]||{};if(!r.alt||!r.c1||teamMembers(t).includes(r.alt))return '';return ` · <span class="kx-c1" title="${esc('Cọc 1 thay phiên với '+st(r.c1).name+' từ '+kxVN(r.altFrom||S.mo+'-01')+': mỗi tua một người')}">${nm(r.alt)} (thay phiên ${nm(r.c1)})</span>`;}
+function kxAltFix(ids,t,ds,rec){const r=(S.groupRoles||{})[t]||{};if(!t||!r.alt||!r.c1||S.final[ds]||rec?.manual||ds<(r.altFrom||''))return ids;const on=kxAltTurn(t,ds),off=on===r.c1?r.alt:r.c1;return ids.includes(off)&&!ids.includes(on)?ids.map(x=>x===off?on:x):ids;}
+function kxAltDays(t,id){const r=(S.groupRoles||{})[t]||{},out=[];for(const ds of kxMonthDays(S.mo))if(Number(S.duty[ds]?.d)===Number(t)&&dutyIDs(kxDate(ds)).includes(id))out.push(kxVN(ds));return out.join(', ')||'—';}
+function kxAltHtml(t){const r=(S.groupRoles||{})[t]||{};if(!r.alt||!r.c1||teamMembers(t).includes(r.alt))return '';return ` · <span class="kx-c1" title="${esc('Cọc 1 thay phiên với '+st(r.c1).name+' từ '+kxVN(r.altFrom||S.mo+'-01')+': mỗi tua một người')}">${nm(r.alt)} (thay phiên ${nm(r.c1)})</span><br><span class="calc">Cọc 1 tháng ${S.mo.slice(5)}: ${nm(r.c1)} ${kxAltDays(t,r.c1)} · ${nm(r.alt)} ${kxAltDays(t,r.alt)}</span>`;}
 function kxSup(t){const r=(S.groupRoles||{})[t]||{};return r.sup&&S.staff.some(s=>s.id===r.sup)&&!teamMembers(t).includes(r.sup)?r.sup:'';}
 function kxSupLabel(t){return st(kxSup(t)).name+' (hỗ trợ)';}
 function kxSupHtml(t){const id=kxSup(t);if(!id)return '';const r=S.groupRoles[t];return ` · <span class="kx-sup${r.shpt===id?' kx-shpt':''}" title="${esc('Hỗ trợ ngoài nhóm'+(r.supNote?': '+r.supNote:'')+(r.shpt===id?' · Chạy mẫu SHPT':''))}">${esc(kxSupLabel(t))}</span>`;}
@@ -879,7 +881,7 @@ function initOctoberGroups(){if(S.groupsRelease==='20261012-pccv')return;if(!S.s
  S.groupsRelease='20261012-pccv';S.mo='2026-10';S.ws='2026-10-12';S.tab='thang';S.focus=false;S.picker=null;
 }
 function dutyIDs(d){
- const ds=fmt(d),r=S.duty[ds],raw=Array.isArray(r?.members)?r.members.filter(id=>S.staff.some(s=>s.id===id)):kxAltMembers(teamOn(d),ds);
+ const ds=fmt(d),r=S.duty[ds],raw=Array.isArray(r?.members)?kxAltFix(r.members.filter(id=>S.staff.some(s=>s.id===id)),teamOn(d),ds,r):kxAltMembers(teamOn(d),ds);
  if(S.final[ds])return kxC1First(orderedStaffIds(raw),teamOn(d));
  const ids=raw.map(id=>{
   const q=st(id);const subId=q.role==='HV'&&erAbsent(q,ds)?S.rules?.erSubstitute?.[q.id]:null;if(!subId)return id;
