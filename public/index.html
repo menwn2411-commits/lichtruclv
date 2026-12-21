@@ -118,7 +118,7 @@ input:focus,select:focus{outline:2px solid #5eead4;outline-offset:0}
 .gay-priority-position{border-left-color:#d97706}
 @media(max-width:800px){header.kx-head{position:static}.kx-hint{display:none}}
 @media print{header.kx-head,.kx-sync{display:none!important}}</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"></head><body>
-<header class="kx-head"><div class="kx-brand"><div class="kx-logo">KXN</div><div><h1>Khoa Xét nghiệm – Lịch PCCV &amp; trực tháng</h1><div class="kx-sub"><span class="kx-badge">Bệnh viện Nhi Hà Nội • lichxn2 v1</span><span class="kx-badge" title="Số bản của trang. Nếu khác bản mới nhất, bấm Ctrl + F5 để tải lại.">Bản 21/12 · 6</span><span class="kx-hint">Kéo thả hoặc bấm Khôi phục để nạp tệp sao lưu .json</span></div></div></div><nav id="nav"></nav></header>
+<header class="kx-head"><div class="kx-brand"><div class="kx-logo">KXN</div><div><h1>Khoa Xét nghiệm – Lịch PCCV &amp; trực tháng</h1><div class="kx-sub"><span class="kx-badge">Bệnh viện Nhi Hà Nội • lichxn2 v1</span><span class="kx-badge" title="Số bản của trang. Nếu khác bản mới nhất, bấm Ctrl + F5 để tải lại.">Bản 21/12 · 7</span><span class="kx-hint">Kéo thả hoặc bấm Khôi phục để nạp tệp sao lưu .json</span></div></div></div><nav id="nav"></nav></header>
 <div class="bar kx-sync"><span id="save-status" class="calc">Đang tải lịch online…</span><span style="flex:1"></span><button class="btn" type="button" onclick="showCloudHistory()">Lịch sử sửa</button><button class="btn" id="backup">↓ Sao lưu</button><button class="btn" id="restore">↑ Khôi phục</button><button class="btn" type="button" onclick="kxImportPick()" title="Chỉ lấy dữ liệu từ một ngày trở đi; giữ nguyên dữ liệu trước đó">↑ Nhập từ ngày…</button><input id="kx-import-file" hidden type="file" accept=".json,application/json" onchange="kxImportFile(this)"><button class="btn" id="export-csv">↓ Xuất CSV tuần</button><input id="restore-file" hidden type="file" accept=".json,application/json"></div><div id="cloud-conflict" class="card" hidden style="margin:12px"></div><div id="app"></div><div id="message" role="status" style="display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--pn);padding:12px 20px;border-radius:7px;z-index:100;max-width:90vw"></div>
 <script>
 const POS=[
@@ -673,12 +673,22 @@ function kxAutoToggle(on){S.kxAuto=on;kxSave();notify(on?'Bật tự xếp: khi 
 /* --- Nhập file sao lưu chỉ từ một ngày trở đi (giữ nguyên dữ liệu trước ngày đó) --- */
 function kxImportPick(){document.getElementById('kx-import-file').click();}
 function kxImportMerge(d,from){
- const cur=S,keep=ds=>ds<from||!!cur.final?.[ds],n={duty:0,staff:0};
+ const cur=S,keep=k=>{const ds=String(k).slice(0,10);return ds<from||!!cur.final?.[ds];},n={duty:0,staff:0,pccv:0,leave:0};
  const mergeMap=(name,src,dst)=>{const out={...(dst||{})};for(const k of Object.keys(out))if(!keep(k))delete out[k];for(const[k,v]of Object.entries(src||{}))if(!keep(k)){out[k]=JSON.parse(JSON.stringify(v));if(name==='duty')n.duty++;}return out;};
  S.duty=mergeMap('duty',d.duty,S.duty);
  S.gayOverrides=mergeMap('gay',d.gayOverrides,S.gayOverrides);
  S.postDutyOverrides=mergeMap('post',d.postDutyOverrides,S.postDutyOverrides);
  S.shpt=mergeMap('shpt',d.shpt,S.shpt);
+ /* Vị trí tự thêm (vd. ELISA) phải có trước khi nhận phân công */
+ for(const key of ['cpos','xpos']){S[key]=S[key]||[];for(const p of d[key]||[])if(!S[key].some(x=>x.id===p.id)){const c=JSON.parse(JSON.stringify(p));S[key].push(c);if(key==='cpos'&&typeof POS!=='undefined'&&!POS.some(x=>x.id===c.id))POS.push(c);}}
+ if(d.positionTime)S.positionTime={...(S.positionTime||{}),...d.positionTime};
+ const posOK=new Set([...POS.map(p=>p.id),...(S.xpos||[]).map(p=>p.id),'tc']);
+ const A=mergeMap('assign',Object.fromEntries(Object.entries(d.assign||{}).filter(([k])=>posOK.has(k.split('|')[1]))),S.assign);n.pccv=Object.keys(A).filter(k=>!keep(k)).length;S.assign=A;
+ S.assignmentNotes=mergeMap('notes',d.assignmentNotes,S.assignmentNotes);
+ S.extra=mergeMap('extra',d.extra,S.extra);
+ S.holidays=mergeMap('hol',d.holidays,S.holidays);S.holidayHeld=mergeMap('held',d.holidayHeld,S.holidayHeld);
+ if(d.hopText)S.hopText=mergeMap('hop',d.hopText,S.hopText);
+ S.leave=S.leave||[];for(const l of d.leave||[])if(l.date>=from&&!S.leave.some(x=>x.id===l.id||(x.sid===l.sid&&x.date===l.date&&x.st===l.st))){S.leave.push(JSON.parse(JSON.stringify(l)));n.leave++;}
  for(const[k,v]of Object.entries(d.final||{}))if(k>=from&&v)S.final[k]=v;
  const H=S.hvtc=S.hvtc||{members:[],days:{}},F=d.hvtc||{};
  H.days=mergeMap('hv',F.days,H.days);H.extraDays=mergeMap('hvx',F.extraDays,H.extraDays);
@@ -696,7 +706,7 @@ async function kxImportFile(inp){const f=inp.files[0];inp.value='';if(!f)return;
   const from=prompt('Nhập dữ liệu từ ngày nào trở đi (năm-tháng-ngày)?\nDữ liệu trước ngày này và các ngày đã chốt trên máy được giữ nguyên.\nNhóm, cọc 1, quy tắc và nhân sự lấy theo file.',def);
   if(from===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(from.trim()))throw Error('Ngày không hợp lệ.');
   if(!confirm('Nhập lịch từ '+kxVN(from.trim())+'/'+from.trim().slice(0,4)+' trở đi? Nên bấm "↓ Sao lưu" trước.'))return;
-  const n=kxImportMerge(d,from.trim());kxSave();notify('Đã nhập '+n.duty+' ngày trực từ '+kxVN(from.trim())+' và cập nhật '+n.staff+' nhân sự. Dữ liệu trước đó giữ nguyên.');
+  const n=kxImportMerge(d,from.trim());kxSave();notify('Đã nhập '+n.duty+' ngày trực, '+n.pccv+' ô PCCV, '+n.leave+' ngày nghỉ từ '+kxVN(from.trim())+' và cập nhật '+n.staff+' nhân sự. Dữ liệu trước đó giữ nguyên.');
  }catch(e){notify(e.message);}}
 function gayEditSection(ds,d){if(!NEWM(ds))return '';const auto=orderedStaffIds(gayIDs(d)),selected=new Set(S.gayOverrides?.[ds]??auto),source=fmt(addD(d,-2)),locked=!!S.final[ds];return `<div class="sec"><b>Người làm ca gãy / T+2</b><p class="calc">Mặc định lấy người của tua trực ${source.split('-').reverse().join('/')} (T−2). Tích chọn danh sách thực tế cho ngày này rồi lưu; có thể thay, thêm hoặc bỏ người. ${S.gayOverrides?.[ds]!==undefined?'Đang dùng danh sách đã chỉnh thủ công.':''}</p><div class="hvtc-members">${orderedStaff(S.staff).map(s=>`<label><input type="checkbox" data-gay-person="${s.id}" ${selected.has(s.id)?'checked':''} ${locked?'disabled':''}> ${nm(s.id)}</label>`).join('')}</div><div class="bar"><button class="btn p" data-gaysave="${ds}" ${locked?'disabled':''}>Lưu danh sách ca gãy</button><button class="btn" data-gayreset="${ds}" ${locked||S.gayOverrides?.[ds]===undefined?'disabled':''}>Dùng lại danh sách tự động</button></div>${kxPersonSwapHtml(ds,'gay')}</div>`;}
 function oldModal(){if(!S.ed)return '';const ds=S.ed,[y,m,dd]=ds.split('-').map(Number),d=new Date(y,m-1,dd,12),w=dow(d),nw=NEWM(ds),t=teamOn(d);
