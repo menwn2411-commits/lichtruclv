@@ -367,7 +367,7 @@ function kxRotationBanner(){
  const days=kxMonthDays(S.mo),prevLast=fmt(addD(kxDate(days[0]),-1)),s1=kxSeam(prevLast),s2=kxSeam(days[days.length-1]);
  const line=s=>{const t=x=>x?esc(tn(x)):'<span class="calc">chưa có</span>';const st=!s.a||!s.b?'<span class="calc">· chưa đủ dữ liệu để kiểm tra</span>':s.ok?'<span style="color:#047857;font-weight:600">✓ đúng vòng</span>':`<span style="color:#be123c;font-weight:600">⚠ khác vòng · dự kiến ${esc(tn(s.exp))}</span>`;return `<div>${kxVN(s.lastDs)} ${t(s.a)} → ${kxVN(s.first)} ${t(s.b)} ${st}</div>`;};
  const order=kxOrder().map(t=>esc(tn(t))).join(' → '),era=kxEra(kxMid()),skip=kxSkipOn(kxMid());
- return `<div class="card" style="border-left:4px solid #0f766e"><div class="bar" style="margin-bottom:6px"><b>Vòng tua trực tự động</b><span class="calc">${order} → lặp lại · mỗi ngày một nhóm, kể cả T7/CN/lễ (trực 24h)${skip?' · <b>chột ca: mỗi thứ Hai nhảy 1 nhóm</b> để các nhóm không cố định một thứ':''}${era?' · bộ nhóm từ '+kxVN(era.from)+'/'+era.from.slice(0,4):''}</span><span style="flex:1"></span><button class="btn" onclick="kxOrderDialog()">Sửa thứ tự vòng</button><button class="btn p" onclick="kxRotationDialog()">⚙ Chạy lịch trực</button></div><div style="font-size:12px;line-height:1.7"><b>Nối tháng:</b>${line(s1)}${line(s2)}</div>${kxShptNote()}</div>`;
+ return `<div class="card" style="border-left:4px solid #0f766e"><div class="bar" style="margin-bottom:6px"><b>Vòng tua trực tự động</b><span class="calc">${order} → lặp lại · mỗi ngày một nhóm, kể cả T7/CN/lễ (trực 24h)${skip?' · <b>chột ca: mỗi thứ Hai nhảy 1 nhóm</b> để các nhóm không cố định một thứ':''}${era?' · bộ nhóm từ '+kxVN(era.from)+'/'+era.from.slice(0,4):''}</span><span style="flex:1"></span><button class="btn" onclick="kxOrderDialog()">Sửa thứ tự vòng</button><button class="btn p" onclick="kxRotationDialog()">⚙ Chạy lịch trực</button><label class="calc" title="Khi mở một tháng chưa có lịch, tự nối tiếp vòng tua và team HV T7/CN (bản nháp, chỉ điền ngày còn trống)"><input type="checkbox" ${S.kxAuto!==false?'checked':''} onchange="kxAutoToggle(this.checked)"> Tự xếp các tháng tiếp theo</label></div><div style="font-size:12px;line-height:1.7"><b>Nối tháng:</b>${line(s1)}${line(s2)}</div>${kxShptNote()}</div>`;
 }
 function kxOrderDialog(){
  const cur=kxOrder(),rest=TUAS().filter(t=>!cur.includes(t));
@@ -600,6 +600,7 @@ function kxXlsxStyle(r,ds){const role=kxRoleOf(r.sid||r.id,ds);return role==='cy
  const keyOf=el=>{if(el.id)return '#'+CSS.escape(el.id);const c=[...el.classList].map(x=>'.'+CSS.escape(x)).join('');const sel=el.tagName.toLowerCase()+c;return sel+'@'+[...document.querySelectorAll(sel)].indexOf(el);};
  const find=k=>{const[sel,i]=k.split('@');return i===undefined?document.querySelector(sel):document.querySelectorAll(sel)[+i];};
  render=function(){
+  kxAutoRun();
   const wy=window.scrollY,sc=[],op=[];
   try{document.querySelectorAll('body *').forEach(el=>{if(el.scrollTop>0)sc.push([keyOf(el),el.scrollTop]);});
    document.querySelectorAll('details[open]>summary').forEach(s=>op.push(s.textContent.trim().slice(0,80)));}catch(e){}
@@ -640,6 +641,34 @@ function kxHvTeamDel(tid){const t=hvTeams().find(t=>t.id===tid);if(!t)return;
  if(tid==='a'){if(!confirm('Bỏ hết thành viên của '+t.name+' để chọn lại?'))return;S.hvtc.members=[];}
  else{if(!confirm('Xóa '+t.name+'? Các ngày đã xếp cho team này vẫn giữ.'))return;S.hvtc.teams=(S.hvtc.teams||[]).filter(x=>x.id!==tid);}
  kxSave();notify(tid==='a'?'Đã bỏ hết thành viên. Tích chọn lại thành viên.':'Đã xóa team. Bấm "+ Tạo team HV" để tạo lại.');}
+
+/* --- Tự xếp các tháng tiếp theo: nối tiếp vòng tua và team HV T7/CN, chỉ điền ngày còn trống --- */
+function kxLastKey(keys){let m='';for(const k of keys)if(k>m)m=k;return m;}
+function kxAutoFill(ym){
+ if(S.kxAuto===false)return 0;
+ const end=kxMonthDays(ym).pop(),lastDuty=kxLastKey(Object.keys(S.duty).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&S.duty[k]?.d));
+ if(!lastDuty||lastDuty>=end)return 0;
+ const from=fmt(addD(kxDate(lastDuty),1));if((kxDate(end)-kxDate(from))/864e5>400)return 0;
+ let n=0;
+ for(const r of kxBuild(from,end,kxDefaultStart(from),'follow',false)){if(r.cur||!r.next||S.final[r.ds])continue;S.duty[r.ds]={d:r.next,p:1,auto:true};n++;}
+ const teams=hvTeams().filter(t=>t.members.length);
+ if(teams.length){
+  const booked=ds=>kxHvBooked(ds).length>0,hvKeys=Object.keys(S.hvtc.days||{}).concat(Object.keys(S.hvtc.extraDays||{})).filter(booked),lastHv=kxLastKey(hvKeys);
+  const lastSat=hvKeys.filter(d=>dow(kxDate(d))===6).sort().pop(),all=hvTeams(),li=lastSat?all.findIndex(t=>t.id===kxHvBooked(lastSat)[0]):-1,mode=S.hvWeekendMode||'swap';
+  if(lastHv&&li>=0){const base=fmt(mon(kxDate(lastSat)));
+   for(let d=addD(kxDate(lastHv),1);fmt(d)<=end;d=addD(d,1)){const ds=fmt(d),w=dow(d);if(!(w>=6||isHoliday(ds))||S.final[ds]||booked(ds))continue;
+    const wk=Math.round((mon(d)-kxDate(base))/(7*864e5)),sat=mode==='fixed'?li:li+wk,idx=mode==='weekend'?sat:(w===7?sat+1:sat),t=all[idx%all.length];
+    const busy=new Set([...dutyIDs(d),...dutyIDs(addD(d,-1))]),members=hvMembersForDay(ds,t.id).filter(id=>!busy.has(id));
+    if(!members.length)continue;
+    if(t.id==='a')S.hvtc.days[ds]={members,hours:'8-17'};else{S.hvtc.extraDays=S.hvtc.extraDays||{};(S.hvtc.extraDays[ds]=S.hvtc.extraDays[ds]||{})[t.id]={members,hours:'8-17',name:t.name};}
+   }}
+ }
+ return n;
+}
+let kxAutoBusy=false;
+function kxAutoTarget(){const t=new Date(),next=fmt(new Date(t.getFullYear(),t.getMonth()+1,1,12)).slice(0,7);return S.mo>next?S.mo:next;}
+function kxAutoRun(){if(kxAutoBusy||!S?.duty||!S?.hvtc)return;kxAutoBusy=true;try{const ym=kxAutoTarget(),n=kxAutoFill(ym);if(n){setTimeout(()=>{try{save();}catch(e){}},0);setTimeout(()=>notify('Đã tự xếp '+n+' ngày trực (bản nháp) đến hết tháng '+ym.slice(5)+'/'+ym.slice(0,4)+' theo vòng tua.'),50);}}catch(e){console.warn('kxAuto',e);}kxAutoBusy=false;}
+function kxAutoToggle(on){S.kxAuto=on;kxSave();notify(on?'Bật tự xếp: khi mở tháng mới, lịch trực và team HV T7/CN được nối tiếp tự động.':'Đã tắt tự xếp các tháng tiếp theo.');}
 
 /* --- Nhập file sao lưu chỉ từ một ngày trở đi (giữ nguyên dữ liệu trước ngày đó) --- */
 function kxImportPick(){document.getElementById('kx-import-file').click();}
