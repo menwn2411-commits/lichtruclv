@@ -118,7 +118,7 @@ input:focus,select:focus{outline:2px solid #5eead4;outline-offset:0}
 .gay-priority-position{border-left-color:#d97706}
 @media(max-width:800px){header.kx-head{position:static}.kx-hint{display:none}}
 @media print{header.kx-head,.kx-sync{display:none!important}}</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"></head><body>
-<header class="kx-head"><div class="kx-brand"><div class="kx-logo">KXN</div><div><h1>Khoa Xét nghiệm – Lịch PCCV &amp; trực tháng</h1><div class="kx-sub"><span class="kx-badge">Bệnh viện Nhi Hà Nội • lichxn2 v1</span><span class="kx-badge" title="Số bản của trang. Nếu khác bản mới nhất, bấm Ctrl + F5 để tải lại.">Bản 21/12 · 7</span><span class="kx-hint">Kéo thả hoặc bấm Khôi phục để nạp tệp sao lưu .json</span></div></div></div><nav id="nav"></nav></header>
+<header class="kx-head"><div class="kx-brand"><div class="kx-logo">KXN</div><div><h1>Khoa Xét nghiệm – Lịch PCCV &amp; trực tháng</h1><div class="kx-sub"><span class="kx-badge">Bệnh viện Nhi Hà Nội • lichxn2 v1</span><span class="kx-badge" title="Số bản của trang. Nếu khác bản mới nhất, bấm Ctrl + F5 để tải lại.">Bản 21/12 · 8</span><span class="kx-hint">Kéo thả hoặc bấm Khôi phục để nạp tệp sao lưu .json</span></div></div></div><nav id="nav"></nav></header>
 <div class="bar kx-sync"><span id="save-status" class="calc">Đang tải lịch online…</span><span style="flex:1"></span><button class="btn" type="button" onclick="showCloudHistory()">Lịch sử sửa</button><button class="btn" id="backup">↓ Sao lưu</button><button class="btn" id="restore">↑ Khôi phục</button><button class="btn" type="button" onclick="kxImportPick()" title="Chỉ lấy dữ liệu từ một ngày trở đi; giữ nguyên dữ liệu trước đó">↑ Nhập từ ngày…</button><input id="kx-import-file" hidden type="file" accept=".json,application/json" onchange="kxImportFile(this)"><button class="btn" id="export-csv">↓ Xuất CSV tuần</button><input id="restore-file" hidden type="file" accept=".json,application/json"></div><div id="cloud-conflict" class="card" hidden style="margin:12px"></div><div id="app"></div><div id="message" role="status" style="display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--pn);padding:12px 20px;border-radius:7px;z-index:100;max-width:90vw"></div>
 <script>
 const POS=[
@@ -444,11 +444,13 @@ function kxApply(){
 /* --- Team HV hỗ trợ T7/CN --- */
 function kxHvBooked(ds){const ids=[];if((S.hvtc.days[ds]?.members||[]).length)ids.push('a');for(const[id,r]of Object.entries(S.hvtc.extraDays?.[ds]||{}))if((r.members||[]).length)ids.push(id);return ids;}
 function kxHvSet(ds,tid,hours){
- const members=hvMembersForDay(ds,tid);
+ const busy=kxHvBusy(kxDate(ds)),members=hvMembersForDay(ds,tid).filter(id=>!busy.has(id));
  if(tid==='a')S.hvtc.days[ds]={members,hours};
  else{S.hvtc.extraDays=S.hvtc.extraDays||{};const day=S.hvtc.extraDays[ds]=S.hvtc.extraDays[ds]||{};day[tid]={members,hours,name:hvTeams().find(t=>t.id===tid)?.name||'HV TC'};}
  return members.length;
 }
+/* HV không đi Team T7/CN nếu: trực hôm đó, vào trực hôm sau, trực trong 3 ngày trước, hoặc đã tăng cường/ca gãy cùng nhóm hôm đó. Không tự thay người. */
+function kxHvBusy(d){return new Set([...dutyIDs(d),...dutyIDs(addD(d,1)),...dutyIDs(addD(d,-1)),...dutyIDs(addD(d,-2)),...dutyIDs(addD(d,-3)),...gayIDs(d)]);}
 function kxHvClearDay(ds){delete S.hvtc.days[ds];if(S.hvtc.extraDays?.[ds])delete S.hvtc.extraDays[ds];}
 function kxHvAutoDialog(){
  const teams=hvTeams();if(!teams.some(t=>t.members.length))return notify('Chưa có thành viên trong Team HV. Thêm thành viên ở mục Team HV tăng cường trước.');
@@ -467,7 +469,7 @@ function kxHvPreview(){
  for(const ds of kxMonthDays(S.mo)){const w=dow(kxDate(ds));if(!(w>=6||(hol&&isHoliday(ds))))continue;const m=fmt(mon(kxDate(ds)));if(m!==lastMon){lastMon=m;wk++;}
   const base=mode==='fixed'?start:start+wk,idx=mode==='weekend'?base:(w===7?base+1:base),t=teams[idx%nT],booked=kxHvBooked(ds);let act,cls;
   if(S.final[ds]){act='Đã chốt · giữ nguyên';cls='keep';}else if(booked.length&&!over){act='Đã xếp sẵn · giữ nguyên';cls='keep';}else{act=booked.length?'Ghi đè':'Thêm mới';cls=booked.length?'chg':'new';}
-  rows.push({ds,w,team:t,act,cls,hours,members:cls==='keep'?[]:hvMembersForDay(ds,t.id),booked});}
+  rows.push({ds,w,team:t,act,cls,hours,members:cls==='keep'?[]:(b=>hvMembersForDay(ds,t.id).filter(id=>!b.has(id)))(kxHvBusy(kxDate(ds))),booked});}
  kxHvPlan=rows;const n=rows.filter(r=>r.cls!=='keep').length;
  document.getElementById('kxh-sum').textContent=`${n} ngày sẽ được xếp`;document.getElementById('kxh-apply').disabled=!n;
  const color={new:'#ecfdf5',chg:'#fffbeb',keep:''};
@@ -658,7 +660,7 @@ function kxAutoFill(ym){
   if(lastHv&&li>=0){const base=fmt(mon(kxDate(lastSat)));
    for(let d=addD(kxDate(lastHv),1);fmt(d)<=end;d=addD(d,1)){const ds=fmt(d),w=dow(d);if(!(w>=6||isHoliday(ds))||S.final[ds]||booked(ds))continue;
     const wk=Math.round((mon(d)-kxDate(base))/(7*864e5)),sat=mode==='fixed'?li:li+wk,idx=mode==='weekend'?sat:(w===7?sat+1:sat),t=all[idx%all.length];
-    const busy=new Set([...dutyIDs(d),...dutyIDs(addD(d,-1))]),members=hvMembersForDay(ds,t.id).filter(id=>!busy.has(id));
+    const busy=kxHvBusy(d),members=hvMembersForDay(ds,t.id).filter(id=>!busy.has(id));
     if(!members.length)continue;
     if(t.id==='a')S.hvtc.days[ds]={members,hours:'8-17'};else{S.hvtc.extraDays=S.hvtc.extraDays||{};(S.hvtc.extraDays[ds]=S.hvtc.extraDays[ds]||{})[t.id]={members,hours:'8-17',name:t.name};}
    }}
